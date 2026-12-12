@@ -215,6 +215,7 @@ DBKuy masih tahap awal dan belum teruji luas.
 
 Hak cipta © 2026 Ajis Maulana.
 
-Lisensi penggunaan source ini **belum ditentukan**. Repo ini belum menyertakan
-file `LICENSE`, jadi belum ada izin lisensi yang dinyatakan untuk penggunaan,
-penyalinan, modifikasi, atau distribusi.
+DBKuy dirilis dengan [lisensi MIT](LICENSE). Kamu bebas memakai, menyalin,
+mengubah, dan mendistribusikannya, termasuk untuk keperluan komersial, selama
+pemberitahuan hak cipta dan lisensinya tetap disertakan. Perangkat lunak ini
+disediakan apa adanya, tanpa jaminan apa pun.
