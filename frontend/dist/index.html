@@ -1,0 +1,3118 @@
+<!doctype html>
+<html lang="id" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DBKuy — Database Manager</title>
+<style>
+:root{
+  --sans:"Segoe UI",Inter,"Noto Sans",system-ui,sans-serif;
+  --mono:"Cascadia Code",Consolas,"DejaVu Sans Mono",ui-monospace,monospace;
+}
+html[data-theme="dark"]{color-scheme:dark;
+  --bg:#15171c; --panel:#1b1e24; --panel2:#20242c; --panel3:#262b34;
+  --border:#2c313b; --border2:#383e4a;
+  --text:#dde3ec; --muted:#98a2b3; --faint:#6b7484;
+  --accent:#4c8dff; --accent-dim:#22365a; --accent-soft:#1d2c47;
+  --green:#3fb97c; --green-dim:#173527; --red:#f0605a; --red-dim:#3d2226;
+  --amber:#e0a53e; --amber-dim:#3a2f18; --violet:#b18cff;
+  --editor:#171a20; --gutter:#565f6e; --row-alt:#1a1d23; --hover:#242933;
+  --sel:#26406e; --changed:#3d3419; --changed-bd:#8a742a;
+  --kw:#6ea8ff; --str:#9ecb7f; --num:#e8b26a; --fn:#cfa6ff; --com:#5f6878; --ident:#dde3ec;
+  --shadow:0 14px 44px rgba(0,0,0,.55),0 2px 8px rgba(0,0,0,.4);
+  --input:#14161b;
+}
+html[data-theme="light"]{color-scheme:light;
+  --bg:#e7e9ee; --panel:#f2f3f6; --panel2:#ffffff; --panel3:#e9ebf0;
+  --border:#d3d7e0; --border2:#bcc2cf;
+  --text:#1d232e; --muted:#5a6474; --faint:#8892a2;
+  --accent:#1f6ae1; --accent-dim:#cfdef8; --accent-soft:#e2ecfd;
+  --green:#14804e; --green-dim:#d7efe1; --red:#cf3630; --red-dim:#f9dcd9;
+  --amber:#9a6a0d; --amber-dim:#f4e7c8; --violet:#7545c9;
+  --editor:#ffffff; --gutter:#9aa3b2; --row-alt:#f5f6f9; --hover:#e8ebf2;
+  --sel:#cfe0fb; --changed:#fdf0cd; --changed-bd:#c9a13a;
+  --kw:#1457c8; --str:#2c7a3f; --num:#b05e0c; --fn:#6d3fc0; --com:#8b94a5; --ident:#1d232e;
+  --shadow:0 14px 44px rgba(30,40,60,.22),0 2px 8px rgba(30,40,60,.14);
+  --input:#ffffff;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);font-size:13px;color:var(--text);background:var(--bg);
+  display:flex;flex-direction:column;overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+input,select{font:inherit;color:var(--text)}
+svg.ic{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;
+  stroke-linecap:round;stroke-linejoin:round}
+::-webkit-scrollbar{width:11px;height:11px}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:6px;border:3px solid transparent;background-clip:padding-box}
+::-webkit-scrollbar-track{background:transparent}
+::selection{background:var(--sel)}
+
+/* ---------- title bar ---------- */
+#titlebar{height:38px;flex:none;display:flex;align-items:center;gap:14px;padding:0 6px 0 12px;
+  background:var(--panel);border-bottom:1px solid var(--border);user-select:none}
+.logo{display:flex;align-items:center;gap:8px;font-weight:650;font-size:13.5px;letter-spacing:.1px}
+.logo .mark{width:21px;height:21px;border-radius:6px;background:linear-gradient(145deg,#2f7bf6,#1c53b8);
+  display:grid;place-items:center;color:#fff}
+.logo .mark svg{width:13px;height:13px;stroke-width:2}
+.logo small{color:var(--faint);font-weight:500;font-size:11px;margin-left:1px}
+.menus{display:flex;gap:2px;color:var(--muted)}
+.menus button{padding:4px 9px;border-radius:5px}
+.menus button:hover{background:var(--hover);color:var(--text)}
+#titlebar .sp{flex:1}
+.winbtns{display:flex;gap:2px;color:var(--muted)}
+.winbtns button{width:38px;height:28px;display:grid;place-items:center;border-radius:5px}
+.winbtns button:hover{background:var(--hover);color:var(--text)}
+.winbtns button.x:hover{background:#c42b1c;color:#fff}
+.iconbtn{width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--muted)}
+.iconbtn:hover{background:var(--hover);color:var(--text)}
+.iconbtn.on{color:var(--accent);background:var(--accent-soft)}
+
+/* ---------- layout ---------- */
+#work{flex:1;display:flex;min-height:0}
+#sidebar{width:276px;flex:none;background:var(--panel);border-right:1px solid var(--border);
+  display:flex;flex-direction:column;min-height:0}
+#main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--panel2)}
+
+.side-head{display:flex;align-items:center;gap:6px;padding:9px 10px 7px}
+.side-head h2{font-size:11px;font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--faint);flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:6px;
+  border:1px solid var(--border2);background:var(--panel3);font-weight:550;white-space:nowrap}
+.btn:hover{border-color:var(--faint)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--muted)}
+.btn.ghost:hover{background:var(--hover);color:var(--text)}
+.btn.sm{padding:3px 9px;font-size:12px}
+.btn.run{background:var(--green-dim);border-color:transparent;color:var(--green);font-weight:650}
+.btn.run:hover{filter:brightness(1.15)}
+.btn:disabled{opacity:.45;cursor:default;filter:none}
+.search{margin:0 10px 8px;position:relative}
+.search svg{position:absolute;left:8px;top:50%;transform:translateY(-50%);color:var(--faint);width:13px;height:13px}
+.search input{width:100%;padding:6px 8px 6px 27px;border-radius:6px;border:1px solid var(--border);
+  background:var(--input);outline:none;font-size:12.5px}
+.search input:focus{border-color:var(--accent)}
+.search input::placeholder{color:var(--faint)}
+
+#tree{flex:1;overflow:auto;padding:2px 6px 14px;user-select:none}
+.trow{display:flex;align-items:center;gap:6px;padding:4px 7px;border-radius:6px;cursor:pointer;
+  white-space:nowrap;position:relative}
+.trow:hover{background:var(--hover)}
+.trow.sel{background:var(--accent-soft)}
+.trow .chev{width:13px;height:13px;color:var(--faint);transition:transform .12s}
+.trow .chev.open{transform:rotate(90deg)}
+.trow .chev.none{visibility:hidden}
+.trow .nm{overflow:hidden;text-overflow:ellipsis}
+.trow.conn{font-weight:600;padding-top:6px;padding-bottom:6px;margin-top:4px}
+.trow.conn .sub{color:var(--faint);font-weight:400;font-size:11px}
+.trow .bar{position:absolute;left:0;top:5px;bottom:5px;width:3px;border-radius:2px}
+.trow.db{font-weight:550}
+.trow.tbl .nm{font-family:var(--mono);font-size:12.5px}
+.trow .cnt{margin-left:auto;color:var(--faint);font-size:11px;font-family:var(--mono)}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 0 3px var(--green-dim)}
+.dot.off{background:var(--faint)}
+.badge{font-size:9.5px;font-weight:700;letter-spacing:.5px;padding:1.5px 6px;border-radius:4px;text-transform:uppercase}
+.badge.prod{background:var(--red-dim);color:var(--red)}
+.badge.ro{background:var(--amber-dim);color:var(--amber)}
+.badge.type{background:var(--panel3);color:var(--muted);border:1px solid var(--border)}
+.tgroup{padding:7px 7px 2px;font-size:10.5px;font-weight:650;letter-spacing:.6px;
+  text-transform:uppercase;color:var(--faint)}
+.ic.db-ic{color:var(--accent)} .ic.tbl-ic{color:var(--muted)} .ic.view-ic{color:var(--violet)}
+.ic.my-ic{color:#4c9bb8} .ic.sq-ic{color:#5b8dd9} .ic.red-ic{color:var(--red)}
+.side-foot{border-top:1px solid var(--border);padding:8px 12px;color:var(--faint);font-size:11.5px;
+  display:flex;align-items:center;gap:7px}
+
+/* ---------- tabs ---------- */
+#tabs{display:flex;align-items:flex-end;gap:2px;padding:6px 10px 0;background:var(--panel);
+  border-bottom:1px solid var(--border);overflow-x:auto;overflow-y:hidden;flex:none;user-select:none}
+#tabs::-webkit-scrollbar{height:0}
+.tab{display:flex;align-items:center;gap:7px;padding:7px 8px 7px 12px;border:1px solid transparent;
+  border-bottom:0;border-radius:8px 8px 0 0;color:var(--muted);cursor:pointer;white-space:nowrap;position:relative}
+.tab:hover{color:var(--text);background:var(--hover)}
+.tab.act{background:var(--panel2);color:var(--text);border-color:var(--border)}
+.tab.act::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;background:var(--panel2)}
+.tab .mono{font-family:var(--mono);font-size:12.5px}
+.tab .x{width:17px;height:17px;display:grid;place-items:center;border-radius:4px;color:var(--faint)}
+.tab .x:hover{background:var(--panel3);color:var(--text)}
+.tab .x svg{width:11px;height:11px}
+.tab .pend{width:7px;height:7px;border-radius:50%;background:var(--amber)}
+#tabs .newtab{margin:0 0 4px 4px}
+
+#content{flex:1;display:flex;flex-direction:column;min-height:0;min-width:0}
+.toolbar{display:flex;align-items:center;gap:8px;padding:7px 12px;border-bottom:1px solid var(--border);
+  flex:none;flex-wrap:nowrap;overflow:hidden}
+.toolbar .sp{flex:1}
+.ctx{display:flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid var(--border);
+  border-radius:6px;background:var(--panel);font-size:12.5px;white-space:nowrap}
+.ctx .mono{font-family:var(--mono);color:var(--muted)}
+.hint{color:var(--faint);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+kbd{font-family:var(--mono);font-size:10.5px;background:var(--panel3);border:1px solid var(--border2);
+  border-bottom-width:2px;border-radius:4px;padding:0 4px;color:var(--muted)}
+.seg{display:flex;background:var(--panel3);border:1px solid var(--border);border-radius:7px;padding:2px}
+.seg button{padding:3px 13px;border-radius:5px;color:var(--muted);font-weight:550}
+.seg button.act{background:var(--panel2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.25)}
+
+/* ---------- editor ---------- */
+#editor-wrap{flex:none;height:308px;display:flex;background:var(--editor);position:relative;
+  border-bottom:1px solid var(--border)}
+#gutter{width:50px;flex:none;text-align:right;padding:14px 12px 14px 0;overflow:hidden;
+  font-family:var(--mono);font-size:12px;line-height:20px;color:var(--gutter);
+  border-right:1px solid var(--border);user-select:none;background:var(--editor)}
+#code{flex:1;position:relative;min-width:0}
+#hl,#sql{position:absolute;inset:0;padding:14px 18px;font-family:var(--mono);font-size:13.5px;
+  line-height:20px;white-space:pre;tab-size:2;letter-spacing:0}
+#hl{overflow:hidden;pointer-events:none;color:var(--ident)}
+#sql{background:transparent;border:0;outline:none;resize:none;color:transparent;
+  caret-color:var(--accent);overflow:auto}
+#sql::selection{background:var(--sel);color:transparent}
+.t-kw{color:var(--kw);font-weight:600}.t-str{color:var(--str)}.t-num{color:var(--num)}
+.t-fn{color:var(--fn)}.t-com{color:var(--com);font-style:italic}.t-op{color:var(--muted)}
+
+#ac{position:absolute;z-index:30;width:360px;background:var(--panel2);border:1px solid var(--border2);
+  border-radius:9px;box-shadow:var(--shadow);overflow:hidden;display:none}
+#ac .ac-head{padding:6px 11px;font-size:10.5px;font-weight:650;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--faint);border-bottom:1px solid var(--border);display:flex;justify-content:space-between}
+#ac-list{max-height:238px;overflow:auto;padding:4px}
+.ac-item{display:flex;align-items:center;gap:9px;padding:5px 8px;border-radius:6px;cursor:pointer}
+.ac-item .lb{font-family:var(--mono);font-size:12.5px}
+.ac-item .lb b{color:var(--accent);font-weight:700}
+.ac-item .dt{margin-left:auto;color:var(--faint);font-family:var(--mono);font-size:11px;white-space:nowrap}
+.ac-item.sel{background:var(--sel)}
+.ac-item .k{width:19px;height:19px;border-radius:5px;display:grid;place-items:center;flex:none;
+  font-family:var(--mono);font-size:9.5px;font-weight:700}
+.k-col{background:var(--accent-soft);color:var(--accent)}
+.k-tbl{background:var(--green-dim);color:var(--green)}
+.k-kw{background:var(--panel3);color:var(--muted)}
+.k-fn{background:var(--amber-dim);color:var(--amber)}
+.k-pk{background:var(--amber-dim);color:var(--amber)}
+#ac .ac-foot{padding:5px 11px;border-top:1px solid var(--border);color:var(--faint);font-size:11px}
+
+/* ---------- grid ---------- */
+.pane-head{display:flex;align-items:center;gap:10px;padding:7px 12px;flex:none}
+.pane-head .ttl{font-weight:650;display:flex;gap:8px;align-items:center}
+.pane-head .meta{color:var(--faint);font-size:12px}
+.pane-head .meta b{color:var(--green);font-weight:650}
+.pane-head .sp{flex:1}
+.grid-wrap{flex:1;overflow:auto;min-height:0;border-top:1px solid var(--border)}
+table.grid{border-collapse:separate;border-spacing:0;font-family:var(--mono);font-size:12.5px;min-width:100%}
+table.grid th{position:sticky;top:0;z-index:2;background:var(--panel3);text-align:left;
+  padding:7px 12px;border-bottom:1px solid var(--border2);border-right:1px solid var(--border);
+  font-family:var(--sans);font-size:12px;font-weight:650;white-space:nowrap;cursor:pointer;user-select:none}
+table.grid th .ty{display:block;font-family:var(--mono);font-size:10px;color:var(--faint);font-weight:400;margin-top:1px}
+table.grid th .key{color:var(--amber);vertical-align:-2px;width:11px;height:11px}
+table.grid td{padding:5.5px 12px;border-bottom:1px solid var(--border);border-right:1px solid var(--border);
+  white-space:nowrap;max-width:340px;overflow:hidden;text-overflow:ellipsis}
+table.grid tr:nth-child(even) td{background:var(--row-alt)}
+table.grid tbody tr:hover td{background:var(--hover)}
+table.grid td.num,table.grid th.num{text-align:right}
+table.grid td.rn,table.grid th.rn{color:var(--faint);text-align:right;width:44px;background:var(--panel);
+  font-size:11px;user-select:none}
+table.grid td.null{color:var(--faint);font-style:italic}
+table.grid td.changed{background:var(--changed)!important;box-shadow:inset 0 0 0 1px var(--changed-bd)}
+table.grid td.editable{cursor:text}
+.cell-edit{width:100%;min-width:90px;background:var(--input);border:1px solid var(--accent);
+  border-radius:4px;padding:2px 6px;font-family:var(--mono);font-size:12.5px;outline:none}
+.empty{padding:36px;text-align:center;color:var(--faint)}
+
+/* pending changes */
+#pending{flex:none;border-top:1px solid var(--changed-bd);background:var(--panel);display:none}
+#pending .p-head{display:flex;align-items:center;gap:10px;padding:8px 12px 4px}
+#pending .p-head .ttl{font-weight:650;color:var(--amber);display:flex;gap:8px;align-items:center}
+#pending pre{margin:4px 12px 10px;padding:9px 12px;background:var(--editor);border:1px solid var(--border);
+  border-radius:7px;font-family:var(--mono);font-size:12.5px;line-height:19px;overflow:auto;max-height:110px}
+
+/* structure */
+.struct{flex:1;overflow:auto;padding:16px 20px 30px;min-height:0}
+.struct h3{font-size:12px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;
+  color:var(--faint);margin:20px 0 9px}
+.struct h3:first-child{margin-top:2px}
+.struct table.grid{border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.struct pre.ddl{background:var(--editor);border:1px solid var(--border);border-radius:8px;
+  padding:13px 16px;font-family:var(--mono);font-size:12.5px;line-height:19px;overflow:auto}
+.note{display:flex;gap:9px;align-items:flex-start;padding:10px 13px;border-radius:8px;
+  background:var(--amber-dim);color:var(--text);margin:12px 12px 0;font-size:12.5px}
+.note svg{color:var(--amber);margin-top:1px}
+
+/* ---------- status bar ---------- */
+#status{height:27px;flex:none;display:flex;align-items:center;gap:16px;padding:0 12px;
+  background:var(--panel);border-top:1px solid var(--border);font-size:11.5px;color:var(--muted);user-select:none}
+#status .it{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#status .mono{font-family:var(--mono)}
+#status .sp{flex:1}
+#status .mock{color:var(--amber);font-weight:600}
+
+/* ---------- modal ---------- */
+#overlay{position:fixed;inset:0;background:rgba(8,10,14,.58);z-index:60;display:none;
+  align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+.modal{width:560px;max-width:calc(100vw - 40px);max-height:calc(100vh - 50px);overflow:auto;
+  background:var(--panel2);border:1px solid var(--border2);border-radius:13px;box-shadow:var(--shadow)}
+.modal .m-head{display:flex;align-items:center;gap:10px;padding:16px 20px 0}
+.modal .m-head h2{font-size:16px;font-weight:680;flex:1}
+.modal .m-sub{padding:4px 20px 0;color:var(--muted);font-size:12.5px}
+.modal .m-body{padding:16px 20px}
+.modal .m-foot{display:flex;gap:8px;align-items:center;padding:13px 20px;
+  border-top:1px solid var(--border);background:var(--panel);border-radius:0 0 13px 13px}
+.modal .m-foot .sp{flex:1}
+.modal.danger{width:600px}
+.danger-ic{width:36px;height:36px;flex:none;border-radius:9px;display:grid;place-items:center;
+  background:var(--red-dim);color:var(--red)}
+.danger-ic svg{width:20px;height:20px}
+.danger-ctx{color:var(--muted);font-size:12.5px;margin-top:2px}
+.danger-ctx .mono{font-family:var(--mono)}
+.danger-item{border:1px solid var(--border);border-radius:9px;padding:12px 14px;margin-top:11px;
+  background:var(--panel)}
+.danger-item:first-child{margin-top:0}
+.danger-item p{font-size:12.5px;line-height:1.55;color:var(--muted)}
+.danger-item p b{color:var(--text)}
+.danger-item .mono{font-family:var(--mono);font-size:12px}
+.danger-sql{margin-top:10px;background:var(--editor);border:1px solid var(--border);
+  border-radius:8px;padding:10px 12px;font-family:var(--mono);font-size:12.5px;
+  line-height:1.55;overflow:auto;white-space:pre-wrap;word-break:break-word}
+.btn.danger-yes{background:var(--red);border-color:var(--red);color:#fff}
+.modal .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.type-card{display:flex;gap:11px;align-items:center;text-align:left;padding:12px 14px;
+  border:1.5px solid var(--border);border-radius:10px;background:var(--panel)}
+.type-card:hover{border-color:var(--border2)}
+.type-card.sel{border-color:var(--accent);background:var(--accent-soft)}
+.type-card .big{width:34px;height:34px;border-radius:8px;display:grid;place-items:center;background:var(--panel3)}
+.type-card .big svg{width:19px;height:19px}
+.type-card b{display:block;font-size:13.5px;color:var(--text)}
+.type-card span{color:var(--faint);font-size:11.5px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field input,.field select{width:100%;padding:8px 10px;border:1px solid var(--border2);border-radius:7px;
+  background:var(--input);outline:none}
+.field input:focus{border-color:var(--accent)}
+.field .mono{font-family:var(--mono);font-size:12.5px}
+.checks{display:flex;gap:20px;padding:4px 0 2px;flex-wrap:wrap}
+.checks label{display:flex;gap:8px;align-items:center;cursor:pointer;font-size:12.5px}
+.checks input{accent-color:var(--accent);width:15px;height:15px}
+#test-result{display:none;gap:9px;align-items:center;padding:10px 13px;border-radius:8px;
+  background:var(--green-dim);color:var(--text);font-size:12.5px;margin-top:13px}
+#test-result svg{color:var(--green)}
+#toast{position:fixed;left:50%;bottom:42px;transform:translate(-50%,16px);z-index:80;
+  background:var(--panel3);border:1px solid var(--border2);color:var(--text);padding:9px 16px;
+  border-radius:9px;box-shadow:var(--shadow);opacity:0;pointer-events:none;transition:.18s;
+  display:flex;gap:9px;align-items:center;font-weight:550}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+#toast svg{color:var(--green)}
+
+
+/* ---------- tambahan aplikasi asli (di atas CSS mockup yang disetujui) ---------- */
+.trow .acts{margin-left:auto;display:flex;gap:2px;flex:none}
+.trow .acts .iconbtn{width:22px;height:22px}
+.trow .acts .iconbtn svg{width:12.5px;height:12.5px}
+.conn-acts{display:flex;gap:4px;flex-wrap:wrap;padding:3px 7px 7px}
+.conn-acts .btn{padding:2.5px 8px;font-size:11.5px}
+.conn-acts .btn svg{width:12.5px;height:12.5px}
+.tree-note{padding:5px 9px;color:var(--faint);font-size:12px;line-height:1.5;white-space:normal}
+.tree-err{margin:4px 7px 8px;padding:8px 10px;border-radius:7px;background:var(--red-dim);
+  color:var(--text);font-size:12px;line-height:1.5;white-space:normal;word-break:break-word}
+.tree-err b{color:var(--red)}
+.prod-name{color:var(--red)!important}
+select.ctx-sel{padding:4.5px 7px;border:1px solid var(--border);border-radius:6px;
+  background:var(--panel);font-size:12.5px;outline:none;max-width:230px}
+select.ctx-sel:focus{border-color:var(--accent)}
+select.ctx-sel.mono{font-family:var(--mono)}
+.welcome{flex:1;display:flex;align-items:center;justify-content:center;padding:30px;min-height:0;overflow:auto}
+.welcome .card{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--border);
+  border-radius:14px;padding:30px 34px;box-shadow:var(--shadow)}
+.welcome .mark{width:44px;height:44px;border-radius:11px;background:linear-gradient(145deg,#2f7bf6,#1c53b8);
+  display:grid;place-items:center;color:#fff;margin-bottom:15px}
+.welcome .mark svg{width:24px;height:24px;stroke-width:2}
+.welcome h1{font-size:20px;font-weight:700;margin-bottom:8px}
+.welcome p{color:var(--muted);line-height:1.65;font-size:13px;margin-bottom:11px}
+.welcome .row{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}
+.welcome .tip{margin-top:18px;padding:12px 14px;border:1px solid var(--border);border-radius:9px;
+  background:var(--panel2);color:var(--muted);font-size:12.5px;line-height:1.65}
+.welcome .tip .mono{font-family:var(--mono);font-size:12px;color:var(--text)}
+.err-box{margin:12px;padding:12px 14px;border-radius:9px;background:var(--red-dim);
+  color:var(--text);font-size:12.5px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+.err-box b{color:var(--red)}
+#result-zone{overflow:auto}
+.result-item{border-top:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+.result-item:first-child{border-top:0}
+.result-item .grid-wrap{flex:none;max-height:340px;border-top:1px solid var(--border)}
+.result-item .stmt{font-family:var(--mono);font-size:11.5px;color:var(--faint);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:460px}
+.result-item .meta .bad{color:var(--red);font-weight:650}
+.pager{display:flex;align-items:center;gap:7px}
+.pager .mono{font-family:var(--mono);font-size:12px;color:var(--muted)}
+th .sort-ic{width:12px;height:12px;color:var(--accent);vertical-align:-2px}
+.cell-editor{display:flex;gap:4px;align-items:center;min-width:170px}
+.cell-editor .null-btn{flex:none;padding:2.5px 7px;border:1px solid var(--border2);border-radius:5px;
+  background:var(--panel3);font-family:var(--mono);font-size:10.5px;color:var(--muted)}
+.cell-editor .null-btn:hover{color:var(--text);border-color:var(--faint)}
+.modal.wide{width:740px}
+.hist-item{display:flex;gap:11px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);
+  border-radius:9px;margin-top:9px;background:var(--panel)}
+.hist-item:first-child{margin-top:0}
+.hist-item pre{font-family:var(--mono);font-size:12px;line-height:1.55;white-space:pre-wrap;
+  word-break:break-word;max-height:74px;overflow:auto}
+.hist-item .hm{color:var(--faint);font-size:11.5px;margin-bottom:4px;line-height:1.5}
+.hist-item .hm .bad{color:var(--red);font-weight:650}
+.hist-item .hm .ok{color:var(--green);font-weight:650}
+#test-result.err{background:var(--red-dim)}
+#test-result.err svg{color:var(--red)}
+#test-result{white-space:pre-wrap;word-break:break-word;line-height:1.55}
+.field .sub{color:var(--faint);font-size:11.5px;margin-top:5px;line-height:1.55}
+.type-card:disabled{opacity:.55;cursor:default}
+.btn.danger-ghost{color:var(--red)}
+.mono{font-family:var(--mono)}
+.loading{padding:26px;text-align:center;color:var(--faint)}
+#sidebar{width:302px}
+.badge{font-size:9px;padding:1.5px 5px;flex:none}
+.conn-acts .btn{padding:2.5px 6.5px;gap:4px}
+.trow.conn .nm{min-width:0}
+/* Dropdown native WebKit mengabaikan background tema (putih, teks tak
+   terbaca di tema gelap — ketemu saat uji GUI asli). Gambar sendiri. */
+select{appearance:none;-webkit-appearance:none;padding-right:24px!important;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2398a2b3' stroke-width='1.6' stroke-linecap='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 8px center}
+select option{background:var(--panel2);color:var(--text)}
+/* Tabel terpilih (klik sekali) — cukup kontras di gelap & terang */
+.trow.tbl{outline:none}
+.trow.tbl.sel,.trow.tbl.sel:hover{background:var(--sel);color:var(--text);
+  box-shadow:inset 0 0 0 1px var(--accent)}
+.trow.tbl.sel .cnt{color:var(--muted)}
+.trow.tbl:focus-visible{box-shadow:inset 0 0 0 1px var(--accent)}
+/* Menu klik kanan tab */
+#tab-menu{position:fixed;z-index:70;display:none;min-width:188px;padding:4px;
+  background:var(--panel2);border:1px solid var(--border2);border-radius:9px;
+  box-shadow:var(--shadow);user-select:none}
+#tab-menu button{display:flex;width:100%;align-items:center;text-align:left;
+  padding:7px 10px;border-radius:6px;color:var(--text);font-size:12.5px;white-space:nowrap}
+#tab-menu button:hover:not(:disabled){background:var(--hover)}
+#tab-menu button:disabled{color:var(--faint);cursor:default;opacity:.55}
+#tab-menu .sep{height:1px;background:var(--border);margin:4px 6px}
+
+/* ---------- v0.2: filter, grid edit lanjut, ERD, cari data ---------- */
+#ctx-menu{position:fixed;z-index:71;display:none;min-width:210px;padding:4px;
+  background:var(--panel2);border:1px solid var(--border2);border-radius:9px;
+  box-shadow:var(--shadow);user-select:none}
+#ctx-menu button{display:flex;width:100%;align-items:center;gap:8px;text-align:left;
+  padding:7px 10px;border-radius:6px;color:var(--text);font-size:12.5px;white-space:nowrap}
+#ctx-menu button:hover:not(:disabled){background:var(--hover)}
+#ctx-menu button:disabled{color:var(--faint);cursor:default;opacity:.55}
+#ctx-menu .sep{height:1px;background:var(--border);margin:4px 6px}
+.data-bar{display:flex;align-items:center;gap:7px;padding:6px 12px;flex:none;flex-wrap:wrap;
+  border-bottom:1px solid var(--border);background:var(--panel)}
+.data-bar .sp{flex:1}
+.data-bar .lbl{color:var(--faint);font-size:11.5px;font-weight:650;display:flex;gap:6px;align-items:center}
+.data-bar input[type=text]{padding:5px 9px;border:1px solid var(--border2);border-radius:6px;
+  background:var(--input);outline:none;font-size:12.5px}
+.data-bar input[type=text]:focus{border-color:var(--accent)}
+.data-bar input:disabled{opacity:.45}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 9px;border-radius:20px;
+  background:var(--accent-soft);border:1px solid var(--accent);color:var(--text);
+  font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+.chip button{width:17px;height:17px;display:grid;place-items:center;border-radius:50%;color:var(--muted)}
+.chip button:hover{background:var(--panel3);color:var(--text)}
+.chip button svg{width:10px;height:10px}
+table.grid td.selc,table.grid th.selc{width:30px;text-align:center;background:var(--panel);padding:5px 4px}
+table.grid td.selc input,table.grid th.selc input{accent-color:var(--accent);width:14px;height:14px;cursor:pointer}
+table.grid tr.row-del td{background:var(--red-dim)!important;color:var(--muted);text-decoration:line-through}
+table.grid tr.row-del td.selc,table.grid tr.row-del td.rn{text-decoration:none}
+table.grid tr.row-new td{background:var(--green-dim)!important}
+table.grid td.dflt{color:var(--faint);font-style:italic}
+table.grid tr.row-picked td{background:var(--accent-soft)!important}
+.row-x{width:18px;height:18px;display:inline-grid;place-items:center;border-radius:4px;color:var(--red);vertical-align:-4px}
+.row-x:hover{background:var(--panel3)}
+.row-x svg{width:11px;height:11px}
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.stat-grid .st{border:1px solid var(--border);border-radius:9px;padding:10px 13px;background:var(--panel)}
+.stat-grid .st span{display:block;color:var(--faint);font-size:11px;font-weight:650;
+  letter-spacing:.5px;text-transform:uppercase;margin-bottom:3px}
+.stat-grid .st b{font-family:var(--mono);font-size:14px;font-weight:600;word-break:break-all}
+pre.code-box{background:var(--editor);border:1px solid var(--border);border-radius:8px;
+  padding:12px 14px;font-family:var(--mono);font-size:12.5px;line-height:19px;overflow:auto;
+  max-height:46vh;white-space:pre}
+.map-row{display:grid;grid-template-columns:1fr 24px 1fr;gap:8px;align-items:center;margin-bottom:7px}
+.map-row .csv-col{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.map-row select{width:100%;padding:6px 8px;border:1px solid var(--border2);border-radius:6px;
+  background:var(--input);outline:none;font-size:12.5px}
+.preview-wrap{overflow:auto;max-height:210px;border:1px solid var(--border);border-radius:8px;margin-top:8px}
+.trow.obj .nm{font-family:var(--mono);font-size:12.5px}
+.trow.obj{outline:none}
+.trow.obj.sel,.trow.obj.sel:hover{background:var(--sel);box-shadow:inset 0 0 0 1px var(--accent)}
+#erd-zone{flex:1;min-height:0;position:relative;overflow:hidden;background:var(--editor)}
+#erd-zone svg{display:block;width:100%;height:100%;cursor:grab}
+#erd-zone svg:active{cursor:grabbing}
+#erd-zone .erd-box{cursor:move}
+.erd-empty{flex:1;display:flex;align-items:center;justify-content:center;padding:30px;overflow:auto}
+.hit-group{border:1px solid var(--border);border-radius:10px;margin:0 14px 11px;background:var(--panel);overflow:hidden}
+.hit-group .hg-head{display:flex;gap:8px;align-items:center;padding:8px 13px;border-bottom:1px solid var(--border);
+  font-family:var(--mono);font-weight:650;font-size:12.5px}
+.hit-row{display:flex;gap:12px;align-items:center;padding:8px 13px;border-top:1px solid var(--border)}
+.hit-row:first-of-type{border-top:0}
+.hit-row .ex{color:var(--muted);font-family:var(--mono);font-size:11.5px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.script-row{display:flex;gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--border);
+  border-radius:9px;margin-top:8px;background:var(--panel)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="7.5" ry="2.8"/><path d="M4.5 5.5v13c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8v-13"/><path d="M4.5 12c0 1.6 3.4 2.8 7.5 2.8s7.5-1.2 7.5-2.8"/></symbol>
+<symbol id="i-table" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10M15.5 9.5v10"/></symbol>
+<symbol id="i-view" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.8v14.4c0 .8.9 1.3 1.6.9l11-7.2c.6-.4.6-1.4 0-1.8l-11-7.2c-.7-.4-1.6.1-1.6.9Z"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.3-4.3"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3.5v4h-4"/></symbol>
+<symbol id="i-save" viewBox="0 0 24 24"><path d="M5 3.5h11L20.5 8v12.5h-17v-17Z"/><path d="M8 3.5v5h8v-5M8 20.5v-7h8v7"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10.5l5 5 5-5M4.5 20h15"/></symbol>
+<symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></symbol>
+<symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3M16.5 7l3 3M13.8 9.7l2.4 2.4"/></symbol>
+<symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0Z"/><path d="M12 17v4"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5 5l1.8 1.8M17.2 17.2 19 19M19 5l-1.8 1.8M6.8 17.2 5 19"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5Z"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6M3.5 12H7M3.5 12V8.5"/><path d="M12 7.5V12l3.5 2"/></symbol>
+<symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3.5 2.6 5.4 5.9.8-4.3 4.1 1.1 5.9L12 16.9l-5.3 2.8 1.1-5.9L3.5 9.7l5.9-.8Z"/></symbol>
+<symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2.8h8L19 8v13.2H6Z"/><path d="M13.5 2.8V8.5H19"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h5l2 2.5h8A1.5 1.5 0 0 1 21 10v8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18Z"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 3.8 22 20H2Z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11.5" height="11.5" rx="2"/><path d="M5.5 15H5a1.5 1.5 0 0 1-1.5-1.5v-9A1.5 1.5 0 0 1 5 3h9a1.5 1.5 0 0 1 1.5 1.5v.5"/></symbol>
+<symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+<symbol id="i-square" viewBox="0 0 24 24"><rect x="5.5" y="5.5" width="13" height="13" rx="1.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8.5 10.5V7.8a3.5 3.5 0 0 1 7 0v2.7"/></symbol>
+<symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2.5 4.5 13.5H11L9.8 21.5 18.5 10H12Z"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M3.5 5h17l-6.5 7.5v6l-4 2v-8Z"/></symbol>
+
+<symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5.5M14 11v5.5"/></symbol>
+<symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4.5 19.5 5.6 15 16.8 3.8a1.8 1.8 0 0 1 2.5 0l.9.9a1.8 1.8 0 0 1 0 2.5L9 18.4Z"/><path d="m14.5 6 3.5 3.5"/></symbol>
+<symbol id="i-unplug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0Z"/><path d="m4 20 16-16" opacity="0"/><path d="M12 17v2M9 21.5h6"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24"><path d="m6 14.5 6-6 6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9.5 6 6 6-6"/></symbol>
+<symbol id="i-diagram" viewBox="0 0 24 24"><rect x="3" y="3.5" width="7.5" height="6" rx="1.5"/><rect x="13.5" y="14.5" width="7.5" height="6" rx="1.5"/><rect x="13.5" y="3.5" width="7.5" height="6" rx="1.5"/><path d="M10.5 6.5h3M6.8 9.5v5a3 3 0 0 0 3 3h3.7"/></symbol>
+<symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7 9l5-5 5 5M4.5 20h15"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20.5h16.5M7.5 20.5v-6M12.5 20.5V6M17.5 20.5v-9.5"/></symbol>
+<symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 20-3.2-3.2a1.8 1.8 0 0 1 0-2.6L13.6 4.4a1.8 1.8 0 0 1 2.6 0l3.4 3.4a1.8 1.8 0 0 1 0 2.6L12 18"/><path d="M7 20h13M9.5 11.5l5 5"/></symbol>
+</defs></svg>
+<header id="titlebar">
+  <div class="logo"><span class="mark"><svg class="ic"><use href="#i-db"/></svg></span>DBKuy<small id="app-version"></small></div>
+  <nav class="menus">
+    <button id="menu-koneksi">Koneksi Baru</button>
+    <button id="menu-query">Query Baru</button>
+    <button id="menu-riwayat">Riwayat</button>
+    <button id="menu-buka-sql">Buka File .sql</button>
+    <button id="menu-script">Script Tersimpan</button>
+  </nav>
+  <div class="sp"></div>
+  <button class="iconbtn" id="theme-btn" title="Ganti tema gelap / terang" aria-label="Ganti tema"></button>
+</header>
+
+<div id="work">
+  <aside id="sidebar">
+    <div class="side-head">
+      <h2>Koneksi</h2>
+      <button class="iconbtn" id="refresh-btn" title="Muat ulang skema semua koneksi terhubung"><svg class="ic"><use href="#i-refresh"/></svg></button>
+      <button class="btn sm primary" id="new-conn-btn"><svg class="ic"><use href="#i-plus"/></svg>Koneksi Baru</button>
+    </div>
+    <div class="search">
+      <svg class="ic"><use href="#i-search"/></svg>
+      <input id="tree-search" type="text" placeholder="Cari database atau tabel…" autocomplete="off">
+    </div>
+    <div id="tree"></div>
+    <div class="side-foot"><svg class="ic"><use href="#i-lock"/></svg>Password di Windows Credential Manager</div>
+  </aside>
+
+  <main id="main">
+    <div id="tabs"></div>
+    <div id="content"></div>
+  </main>
+</div>
+
+<footer id="status"></footer>
+<div id="overlay"></div>
+<div id="tab-menu" role="menu"></div>
+<div id="ctx-menu" role="menu"></div>
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* DBKuy v0.1 — frontend asli satu file, vanilla, tanpa CDN.
+   Tampilan, editor, autocomplete, dan validator query berbahaya diadaptasi
+   dari mockup yang disetujui, lalu disambungkan ke binding Wails. Editornya editor mockup
+   sendiri (textarea + lapisan highlight), BUKAN CodeMirror.
+   PENTING: tidak ada fungsi/variabel global bernama go/runtime/wails di sini —
+   nama itu milik bridge Wails (bug POS Kaskuy jangan diulang). */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ic=(n,cls="")=>`<svg class="ic ${cls}"><use href="#i-${n}"/></svg>`;
+const fmtN=n=>Number(n).toLocaleString("id-ID");
+const errMsg=e=>e==null?"Kesalahan tidak diketahui":(typeof e==="string"?e:(e.message||String(e)));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* Lapisan binding: tunggu bridge Wails siap (polling 150 ms, batas 10 detik). */
+async function appCall(method,...args){
+  const batas=Date.now()+10000;
+  while(true){
+    const app=window.go&&window.go.main&&window.go.main.App;
+    if(app&&typeof app[method]==="function")return await app[method](...args);
+    if(Date.now()>=batas)
+      throw new Error("Backend DBKuy belum siap setelah 10 detik (binding "+method+" tidak ditemukan). Tutup dan buka lagi aplikasinya.");
+    await sleep(150);
+  }
+}
+
+let tabSeq=0, sqlSeq=0;
+const state={
+  connections:[],history:[],theme:"dark",version:"",configDir:"",
+  tabs:[],active:null,treeQuery:"",booted:false,bootError:"",
+  selectedTable:null,    /* {connId,db,table,kind} — klik sekali di pohon, bukan tab aktif */
+  selectedObject:null,
+  connState:{},          /* id -> {connected,databases,database,serverVersion,open,dbOpen} */
+  schemas:{},schemaErrors:{},schemaLoading:{},   /* kunci connId\0database */
+  structs:{},structFetching:{},                  /* kunci connId\0database\0tabel */
+};
+const connById=id=>state.connections.find(c=>c.id===id);
+const activeTab=()=>state.tabs.find(t=>t.id===state.active);
+/* Tampungan v0.2 = edit sel + baris baru + baris ditandai hapus, satu hitungan. */
+const pendingCount=t=>!t?0:(t.pending||[]).length+(t.inserts||[]).length+(t.deletes||[]).length;
+function cs(id){
+  return state.connState[id]||(state.connState[id]=
+    {connected:false,databases:[],database:"",serverVersion:"",open:false,dbOpen:{}});
+}
+const skey=(connId,db)=>connId+"\u0000"+db;
+const tkey=(connId,db,tbl)=>connId+"\u0000"+db+"\u0000"+tbl;
+const typeLabel=c=>c&&c.type==="sqlite"?"SQLite":"MySQL";
+const connSub=c=>c.type==="sqlite"?(c.file||""):`${c.host||"localhost"}:${c.port||3306}`;
+
+function toast(msg){
+  const t=$("#toast"); t.innerHTML=ic("check")+`<span>${esc(msg)}</span>`;
+  t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3000);
+}
+
+/* ================= modal ================= */
+let modalOpts=null;
+function showModal(html,opts={}){
+  modalOpts=opts;
+  const o=$("#overlay");o.innerHTML=`<div class="modal ${opts.cls||""}" role="dialog" aria-modal="true">${html}</div>`;
+  o.style.display="flex";
+  /* backdrop:false untuk alert berbahaya — klik latar tidak menutup apalagi menjalankan */
+  o.onclick=e=>{if(e.target===o&&opts.backdrop!==false)closeModal();};
+  $$("[data-close-modal]",o).forEach(b=>b.onclick=closeModal);
+}
+function closeModal(){
+  $("#overlay").style.display="none";$("#overlay").innerHTML="";
+  const cb=modalOpts&&modalOpts.onClose;modalOpts=null;if(cb)cb();
+}
+function showError(judul,pesan){
+  showModal(`<div class="m-head"><span class="danger-ic">${ic("warn")}</span>
+      <div style="flex:1;min-width:0"><h2>${esc(judul)}</h2></div>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-body"><div class="err-box" style="margin:0">${esc(pesan)}</div></div>
+    <div class="m-foot"><div class="sp"></div><button class="btn" id="err-close">Tutup</button></div>`);
+  $("#err-close").onclick=closeModal; $("#err-close").focus();
+}
+function confirmModal({judul,isi,ya="Ya",tidak="Batal",bahaya=false}){
+  return new Promise(resolve=>{
+    let selesai=false; const jawab=v=>{if(!selesai){selesai=true;resolve(v);}};
+    showModal(`<div class="m-head">${bahaya?`<span class="danger-ic">${ic("warn")}</span>`:""}
+        <div style="flex:1;min-width:0"><h2>${esc(judul)}</h2></div></div>
+      <div class="m-body"><p style="font-size:12.5px;line-height:1.65;color:var(--muted)">${isi}</p></div>
+      <div class="m-foot"><div class="sp"></div>
+        <button class="btn" id="cf-no">${esc(tidak)}</button>
+        <button class="btn ${bahaya?"danger-yes":"primary"}" id="cf-yes">${esc(ya)}</button></div>`,
+      {backdrop:!bahaya,onClose:()=>jawab(false)});
+    $("#cf-no").onclick=()=>{jawab(false);closeModal();};
+    $("#cf-yes").onclick=()=>{jawab(true);closeModal();};
+    $("#cf-no").focus();
+  });
+}
+
+/* ================= skema (cache per koneksi+database) ================= */
+async function loadSchema(connId,db,force=false){
+  if(!connId||!db)return null;
+  const k=skey(connId,db);
+  if(state.schemas[k]&&!force)return state.schemas[k];
+  if(state.schemaLoading[k])return state.schemaLoading[k];
+  const p=(async()=>{
+    try{
+      const sk=await appCall("GetSchema",connId,db);
+      state.schemas[k]={database:sk.database||db,tables:sk.tables||[],objects:sk.objects||[]};
+      delete state.schemaErrors[k];
+      return state.schemas[k];
+    }catch(e){
+      state.schemaErrors[k]=errMsg(e); return null;
+    }finally{
+      delete state.schemaLoading[k]; renderTree(); renderStatus();
+    }
+  })();
+  state.schemaLoading[k]=p; renderTree();
+  return p;
+}
+function dropSchemaCache(connId,db){
+  if(db!==undefined){
+    delete state.schemas[skey(connId,db)]; delete state.schemaErrors[skey(connId,db)];
+    Object.keys(state.structs).forEach(k=>{if(k.startsWith(skey(connId,db)+"\u0000"))delete state.structs[k];});
+  }else{
+    [state.schemas,state.schemaErrors,state.structs].forEach(o=>
+      Object.keys(o).forEach(k=>{if(k.startsWith(connId+"\u0000"))delete o[k];}));
+  }
+}
+async function refreshSchema(connId,db){
+  dropSchemaCache(connId,db); renderTree();
+  await loadSchema(connId,db,true);
+}
+/* Struktur (termasuk FK) dimuat malas hanya untuk tabel yang sedang disentuh
+   autocomplete / dibuka — database besar tidak dibaca semuanya di awal. */
+function ensureStructures(connId,db,tabel){
+  const perlu=[...new Set(tabel)].filter(t=>t&&!state.structs[tkey(connId,db,t)]&&!state.structFetching[tkey(connId,db,t)]);
+  if(!perlu.length)return Promise.resolve(false);
+  return Promise.all(perlu.map(async t=>{
+    const k=tkey(connId,db,t); state.structFetching[k]=1;
+    try{state.structs[k]=await appCall("GetStructure",connId,db,t);}
+    catch(e){/* autocomplete tetap jalan tanpa FK tabel ini */}
+    finally{delete state.structFetching[k];}
+  })).then(()=>true);
+}
+const schemaOf=(connId,db)=>state.schemas[skey(connId,db)]||null;
+function tableOf(connId,db,nama){
+  const sk=schemaOf(connId,db); if(!sk||!nama)return null;
+  return sk.tables.find(t=>t.name.toLowerCase()===String(nama).toLowerCase())||null;
+}
+
+/* ================= koneksi: hubungkan / putuskan ================= */
+function askPassword(c){
+  return new Promise(resolve=>{
+    let selesai=false; const jawab=v=>{if(!selesai){selesai=true;resolve(v);}};
+    showModal(`<div class="m-head"><span class="danger-ic" style="background:var(--accent-soft);color:var(--accent)">${ic("lock")}</span>
+        <div style="flex:1;min-width:0"><h2>Password ${esc(c.name)}</h2>
+        <div class="danger-ctx"><span class="mono">${esc(connSub(c))}</span> · pengguna <span class="mono">${esc(c.user||"")}</span></div></div></div>
+      <div class="m-body">
+        <div class="field" style="margin-bottom:2px"><label>Password MySQL</label>
+          <input id="pw-input" type="password" autocomplete="current-password" placeholder="Boleh dikosongkan kalau memang tanpa password">
+          <div class="sub">Koneksi ini belum punya password tersimpan. Kosongkan saja kalau servernya memang tidak memakai password.</div></div>
+      </div>
+      <div class="m-foot"><div class="sp"></div>
+        <button class="btn" id="pw-no">Batal</button>
+        <button class="btn primary" id="pw-yes">${ic("plug")}Hubungkan</button></div>`,
+      {onClose:()=>jawab(null)});
+    const kirim=()=>{const v=$("#pw-input").value;jawab(v);closeModal();};
+    $("#pw-no").onclick=()=>{jawab(null);closeModal();};
+    $("#pw-yes").onclick=kirim;
+    $("#pw-input").onkeydown=e=>{if(e.key==="Enter")kirim();};
+    $("#pw-input").focus();
+  });
+}
+async function doConnect(c,password){
+  try{
+    const r=await appCall("Connect",c.id,password||"");
+    if(r.connection){
+      const i=state.connections.findIndex(x=>x.id===c.id);
+      if(i>=0)state.connections[i]=r.connection; c=r.connection;
+    }
+    const s=cs(c.id);
+    s.connected=true; s.databases=r.databases||[]; s.database=r.database||s.databases[0]||"";
+    s.serverVersion=r.serverVersion||""; s.open=true;
+    if(s.database)s.dbOpen[s.database]=true;
+    renderAll();
+    if(s.database)await loadSchema(c.id,s.database);
+    renderAll();
+    return true;
+  }catch(e){
+    cs(c.id).connected=false; renderAll();
+    showError("Gagal menghubungkan "+c.name,errMsg(e));
+    return false;
+  }
+}
+async function connectConn(c){
+  if(!c)return false;
+  if(cs(c.id).connected)return true;
+  let password="";
+  if(c.type==="mysql"&&!c.passwordSaved){
+    password=await askPassword(c);
+    if(password===null)return false;
+  }
+  return doConnect(c,password);
+}
+async function disconnectConn(c){
+  try{await appCall("Disconnect",c.id);}catch(e){/* keadaan lokal tetap diputus */}
+  const s=cs(c.id); s.connected=false; s.serverVersion="";
+  dropSchemaCache(c.id);
+  renderAll(); toast("Koneksi "+c.name+" diputus");
+}
+
+/* ================= pohon koneksi ================= */
+function renderTree(){
+  const q=state.treeQuery.trim().toLowerCase();
+  let h="";
+  if(!state.connections.length)
+    h=`<div class="tree-note">Belum ada koneksi. Tekan <b>Koneksi Baru</b> untuk menyambung ke MySQL/MariaDB atau membuka file SQLite.</div>`;
+  for(const c of state.connections){
+    const s=cs(c.id);
+    const namaCocok=!q||c.name.toLowerCase().includes(q);
+    let dbs=[];
+    if(s.connected){
+      dbs=s.databases.map(db=>{
+        const sk=schemaOf(c.id,db);
+        let tables=sk?sk.tables:[], objects=(sk&&sk.objects)||[];
+        if(q&&!namaCocok&&!db.toLowerCase().includes(q)){
+          tables=tables.filter(t=>t.name.toLowerCase().includes(q));
+          objects=objects.filter(o=>o.name.toLowerCase().includes(q));
+        }
+        return {db,tables,objects,sk};
+      }).filter(d=>!q||namaCocok||d.db.toLowerCase().includes(q)||d.tables.length||d.objects.length);
+    }
+    if(q&&!namaCocok&&!dbs.length)continue;
+    const open=q?true:s.open;
+    h+=`<div class="trow conn" data-conn="${esc(c.id)}" title="${esc(connSub(c))}">
+      <span class="bar" style="background:${c.production?"#f0605a":"#4c8dff"}"></span>
+      ${ic("chev","chev"+(open?" open":""))}
+      ${ic(c.type==="sqlite"?"file":"db",c.production?"red-ic":(c.type==="sqlite"?"sq-ic":"my-ic"))}
+      <span class="nm ${c.production?"prod-name":""}">${esc(c.name)}</span>
+      ${c.production?'<span class="badge prod">Produksi</span>':""}
+      ${c.readOnly?'<span class="badge ro">Read-only</span>':""}
+      <span class="dot ${s.connected?"on":"off"}" title="${s.connected?"Terhubung":"Terputus"}"></span></div>`;
+    if(!open)continue;
+    h+=`<div class="conn-acts">
+      ${s.connected
+        ?`<button class="btn" data-act="query" data-conn="${esc(c.id)}">${ic("code")}Query</button>
+          <button class="btn" data-act="disconnect" data-conn="${esc(c.id)}">${ic("unplug")}Putuskan</button>`
+        :`<button class="btn" data-act="connect" data-conn="${esc(c.id)}">${ic("plug")}Hubungkan</button>`}
+      <button class="btn" data-act="edit" data-conn="${esc(c.id)}">${ic("pencil")}Edit</button>
+      <button class="btn danger-ghost" data-act="delete" data-conn="${esc(c.id)}">${ic("trash")}Hapus</button>
+    </div>`;
+    if(!s.connected){
+      h+=`<div class="tree-note" style="padding-left:24px">${esc(typeLabel(c))} · <span class="mono">${esc(connSub(c))}</span><br>Terputus — tekan Hubungkan.</div>`;
+      continue;
+    }
+    h+=`<div style="padding-left:17px">`;
+    if(!dbs.length)h+=`<div class="tree-note">Tidak ada database yang terlihat.</div>`;
+    for(const d of dbs){
+      const dopen=q?true:!!s.dbOpen[d.db];
+      h+=`<div class="trow db" data-dbconn="${esc(c.id)}" data-db="${esc(d.db)}">${ic("chev","chev"+(dopen?" open":""))}
+        ${ic("db","db-ic")}<span class="nm">${esc(d.db)}</span>
+        <span class="badge type">${esc(typeLabel(c))}</span>
+        <span class="acts"><button class="iconbtn" data-act="erd" data-conn="${esc(c.id)}" data-db="${esc(d.db)}"
+            title="Diagram ERD ${esc(d.db)}">${ic("diagram")}</button>
+          <button class="iconbtn" data-act="cari-data" data-conn="${esc(c.id)}" data-db="${esc(d.db)}"
+            title="Cari data lintas tabel di ${esc(d.db)}">${ic("search")}</button>
+          <button class="iconbtn" data-act="refresh-db" data-conn="${esc(c.id)}" data-db="${esc(d.db)}"
+          title="Muat ulang skema ${esc(d.db)} (cache autocomplete dibuang)">${ic("refresh")}</button></span></div>`;
+      if(!dopen)continue;
+      h+=`<div style="padding-left:17px">`;
+      const k=skey(c.id,d.db);
+      if(state.schemaLoading[k])h+=`<div class="tree-note">Memuat skema…</div>`;
+      else if(state.schemaErrors[k])
+        h+=`<div class="tree-err"><b>Skema gagal dimuat.</b><br>${esc(state.schemaErrors[k])}<br>
+            <button class="btn sm" style="margin-top:7px" data-act="refresh-db" data-conn="${esc(c.id)}" data-db="${esc(d.db)}">Coba lagi</button></div>`;
+      else if(!d.sk)h+=`<div class="tree-note">Klik nama database untuk memuat tabelnya.</div>`;
+      else if(!d.tables.length&&!d.objects.length)h+=`<div class="tree-note">${q?"Tidak ada tabel yang cocok.":"Belum ada tabel di database ini."}</div>`;
+      else{
+        const tabel=d.tables.filter(t=>t.kind!=="view"), view=d.tables.filter(t=>t.kind==="view");
+        if(tabel.length)h+=`<div class="tgroup">Tabel</div>`+tabel.map(t=>treeTable(c,d.db,t)).join("");
+        if(view.length)h+=`<div class="tgroup">View</div>`+view.map(t=>treeTable(c,d.db,t)).join("");
+        for(const [kind,label] of [["trigger","Trigger"],["procedure","Procedure"],["function","Function"]]){
+          const daftar=d.objects.filter(o=>o.kind===kind);
+          if(daftar.length)h+=`<div class="tgroup">${label}</div>`+daftar.map(o=>treeObject(c,d.db,o)).join("");
+        }
+      }
+      h+=`</div>`;
+    }
+    h+=`</div>`;
+  }
+  $("#tree").innerHTML=h||`<div class="empty">Tidak ada yang cocok.</div>`;
+  $$("#tree .trow.conn").forEach(r=>r.onclick=()=>{
+    const s=cs(r.dataset.conn); s.open=!s.open; renderTree();});
+  $$("#tree .trow.db").forEach(r=>r.onclick=e=>{
+    if(e.target.closest("[data-act]"))return;
+    const s=cs(r.dataset.dbconn), db=r.dataset.db;
+    s.dbOpen[db]=!s.dbOpen[db]; renderTree();
+    if(s.dbOpen[db])loadSchema(r.dataset.dbconn,db);});
+  $$("#tree .trow.tbl").forEach(r=>{
+    /* Klik sekali HANYA memilih. Highlight diubah di tempat, TANPA
+       renderTree(): mengganti elemen di antara dua klik bisa membuat
+       dblclick tidak pernah terpicu di WebView. */
+    r.onclick=()=>{
+      state.selectedTable={connId:r.dataset.conn,db:r.dataset.db,
+        table:r.dataset.tbl,kind:r.dataset.kind};
+      $$("#tree .trow.tbl.sel").forEach(x=>x.classList.remove("sel"));
+      r.classList.add("sel");
+    };
+    r.ondblclick=()=>{
+      state.selectedTable={connId:r.dataset.conn,db:r.dataset.db,
+        table:r.dataset.tbl,kind:r.dataset.kind};
+      openTable(r.dataset.conn,r.dataset.db,r.dataset.tbl,r.dataset.kind);
+    };
+    /* Enter hanya saat baris tabel ini yang fokus (tabindex=0), jadi tidak
+       mengganggu ketik di search maupun editor. */
+    r.onkeydown=e=>{
+      if(e.key!=="Enter")return;
+      e.preventDefault();
+      state.selectedTable={connId:r.dataset.conn,db:r.dataset.db,
+        table:r.dataset.tbl,kind:r.dataset.kind};
+      openTable(r.dataset.conn,r.dataset.db,r.dataset.tbl,r.dataset.kind);
+    };
+  });
+  $$("#tree .trow.obj").forEach(r=>{
+    /* Pola sama dengan tabel: klik sekali hanya memilih. */
+    const pilih=()=>{
+      state.selectedObject={connId:r.dataset.conn,db:r.dataset.db,
+        name:r.dataset.obj,kind:r.dataset.kind};
+      $$("#tree .trow.obj.sel").forEach(x=>x.classList.remove("sel"));
+      r.classList.add("sel");};
+    r.onclick=pilih;
+    r.ondblclick=()=>{pilih();openObjectDDL(r.dataset.conn,r.dataset.db,r.dataset.kind,r.dataset.obj);};
+    r.onkeydown=e=>{if(e.key!=="Enter")return;e.preventDefault();pilih();
+      openObjectDDL(r.dataset.conn,r.dataset.db,r.dataset.kind,r.dataset.obj);};
+  });
+  $$("#tree [data-act]").forEach(b=>b.onclick=async e=>{
+    e.stopPropagation();
+    const c=connById(b.dataset.conn); if(!c)return;
+    if(b.dataset.act==="connect")await connectConn(c);
+    else if(b.dataset.act==="disconnect")await disconnectConn(c);
+    else if(b.dataset.act==="query")newSqlTab(c.id,cs(c.id).database);
+    else if(b.dataset.act==="edit")openConnectionDialog(c);
+    else if(b.dataset.act==="delete")await deleteConnection(c);
+    else if(b.dataset.act==="refresh-db"){cs(c.id).dbOpen[b.dataset.db]=true; await refreshSchema(c.id,b.dataset.db);}
+    else if(b.dataset.act==="erd")openERD(c.id,b.dataset.db);
+    else if(b.dataset.act==="cari-data")openSearch(c.id,b.dataset.db);
+  });
+}
+function treeObject(c,db,o){
+  const p=state.selectedObject;
+  const sel=p&&p.name===o.name&&p.kind===o.kind&&p.connId===c.id&&p.db===db;
+  return `<div class="trow obj ${sel?"sel":""}" tabindex="0" data-conn="${esc(c.id)}" data-db="${esc(db)}"
+      data-obj="${esc(o.name)}" data-kind="${esc(o.kind)}"
+      title="Klik untuk memilih, klik dua kali untuk melihat DDL ${esc(o.name)}${o.table?" (tabel "+esc(o.table)+")":""}">
+    ${ic("chev","chev none")}${ic(o.kind==="trigger"?"zap":"code","view-ic")}
+    <span class="nm">${esc(o.name)}</span>
+    ${o.table?`<span class="cnt">${esc(o.table)}</span>`:""}</div>`;
+}
+function treeTable(c,db,t){
+  const p=state.selectedTable;
+  const sel=p&&p.table===t.name&&p.connId===c.id&&p.db===db;
+  return `<div class="trow tbl ${sel?"sel":""}" tabindex="0" data-conn="${esc(c.id)}" data-db="${esc(db)}"
+      data-tbl="${esc(t.name)}" data-kind="${esc(t.kind||"table")}"
+      title="Klik untuk memilih, klik dua kali untuk membuka ${esc(t.name)}">
+    ${ic("chev","chev none")}${ic(t.kind==="view"?"view":"table",t.kind==="view"?"view-ic":"tbl-ic")}
+    <span class="nm">${esc(t.name)}</span>
+    ${t.rowEstimate>=0?`<span class="cnt" title="Perkiraan jumlah baris">${fmtN(t.rowEstimate)}</span>`:""}</div>`;
+}
+async function deleteConnection(c){
+  const ok=await confirmModal({judul:"Hapus koneksi "+c.name+"?",bahaya:true,ya:"Ya, hapus koneksi",tidak:"Tidak",
+    isi:`Koneksi <b>${esc(c.name)}</b> (<span class="mono">${esc(connSub(c))}</span>) akan dihapus dari daftar DBKuy.
+         Database dan datanya sendiri <b>tidak</b> disentuh.`});
+  if(!ok)return;
+  try{
+    if(cs(c.id).connected){try{await appCall("Disconnect",c.id);}catch(e){}}
+    await appCall("DeleteConnection",c.id);
+  }catch(e){return showError("Gagal menghapus koneksi",errMsg(e));}
+  state.connections=state.connections.filter(x=>x.id!==c.id);
+  delete state.connState[c.id]; dropSchemaCache(c.id);
+  state.tabs=state.tabs.filter(t=>t.connId!==c.id);
+  if(!activeTab())state.active=state.tabs.length?state.tabs[state.tabs.length-1].id:null;
+  renderAll(); toast("Koneksi "+c.name+" dihapus");
+}
+
+/* ================= tab ================= */
+function renderTabs(){
+  tutupMenuTab();
+  $("#tabs").innerHTML=state.tabs.map(t=>{
+    const c=connById(t.connId);
+    return `<div class="tab ${t.id===state.active?"act":""}" data-tab="${esc(t.id)}" title="${esc(c?c.name:"")}${t.db?" / "+esc(t.db):""}">
+      ${ic(t.type==="sql"||t.type==="ddl"?"code":t.type==="erd"?"diagram":t.type==="search"?"search":(t.kind==="view"?"view":"table"),c&&c.production?"red-ic":"")}
+      <span class="${t.type==="table"||t.type==="ddl"?"mono":""}">${esc(t.title)}</span>
+      ${pendingCount(t)?'<span class="pend" title="Ada perubahan belum disimpan"></span>':""}
+      <button class="x" data-close="${esc(t.id)}" title="Tutup tab">${ic("x")}</button></div>`;
+  }).join("")+(state.connections.length
+    ?`<button class="iconbtn newtab" id="new-sql" title="Query SQL baru">${ic("plus")}</button>`:"");
+  $$("#tabs .tab").forEach(el=>{
+    el.onclick=e=>{
+      if(e.target.closest("[data-close]"))return;
+      simpanEditor(); state.active=el.dataset.tab; renderAll();};
+    /* Klik kanan TIDAK mengganti tab aktif: Left/Right relatif tab ini. */
+    el.oncontextmenu=e=>{
+      e.preventDefault(); e.stopPropagation();
+      bukaMenuTab(el.dataset.tab,e.clientX,e.clientY);};
+  });
+  $$("#tabs [data-close]").forEach(b=>b.onclick=e=>{
+    e.stopPropagation();
+    tutupTabs(state.tabs.filter(x=>x.id===b.dataset.close));});
+  const ns=$("#new-sql"); if(ns)ns.onclick=()=>newSqlTab();
+  const akt=$("#tabs .tab.act");
+  if(akt)akt.scrollIntoView({block:"nearest",inline:"nearest"});
+}
+function tutupMenuTab(){
+  const m=$("#tab-menu"); if(m){m.style.display="none"; m.innerHTML="";}
+}
+function bukaMenuTab(tabId,x,y){
+  const i=state.tabs.findIndex(t=>t.id===tabId);
+  if(i<0)return;
+  const pilihan=[
+    ["close","Close Tab",true],
+    ["left","Close Left Tabs",i>0],
+    ["right","Close Right Tabs",i<state.tabs.length-1],
+  ];
+  const m=$("#tab-menu");
+  m.innerHTML=pilihan.map(([aksi,label,ada])=>
+      `<button role="menuitem" data-tab-action="${aksi}"${ada?"":" disabled"}>${label}</button>`).join("")
+    +`<div class="sep"></div><button role="menuitem" data-tab-action="all">Close All Tabs</button>`;
+  m.style.display="block"; m.style.left="0px"; m.style.top="0px";
+  const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+"px";
+  m.style.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+"px";
+  $$("[data-tab-action]",m).forEach(b=>b.onclick=()=>{
+    const aksi=b.dataset.tabAction;
+    tutupMenuTab();
+    /* Indeks dicari ulang saat diklik, bukan dari keadaan lama. */
+    const j=state.tabs.findIndex(t=>t.id===tabId);
+    if(j<0)return;
+    if(aksi==="close")tutupTabs([state.tabs[j]]);
+    else if(aksi==="left")tutupTabs(state.tabs.slice(0,j));
+    else if(aksi==="right")tutupTabs(state.tabs.slice(j+1));
+    else if(aksi==="all")tutupTabs(state.tabs.slice());
+  });
+}
+/* Satu jalur untuk tombol x dan semua pilihan menu tab. Perubahan sel yang
+   belum disimpan TIDAK pernah dibuang diam-diam: satu konfirmasi untuk
+   semua tab sasaran, Tidak = tidak ada tab yang ditutup. */
+async function tutupTabs(sasaran){
+  simpanEditor();
+  sasaran=(sasaran||[]).filter(t=>state.tabs.some(x=>x.id===t.id));
+  if(!sasaran.length)return false;
+  const tertunda=sasaran.filter(t=>pendingCount(t));
+  if(tertunda.length){
+    const jumlah=tertunda.reduce((n,t)=>n+pendingCount(t),0);
+    const ok=await confirmModal({judul:"Buang perubahan yang belum disimpan?",bahaya:true,
+      ya:"Ya, buang",tidak:"Tidak",
+      isi:`${tertunda.length===1?"Tab ini punya":tertunda.length+" tab yang akan ditutup punya"} `+
+        `${jumlah} perubahan yang belum disimpan ke database:<br>`+
+        tertunda.map(t=>`• Tab <b>${esc(t.title)}</b> — ${pendingCount(t)} perubahan`).join("<br>")+
+        `<br>Menutupnya akan membuang perubahan itu. Pilih <b>Tidak</b> kalau mau menyimpan dulu.`});
+    if(!ok)return false;
+  }
+  const tutup=new Set(sasaran.map(t=>t.id));
+  const iAktif=state.tabs.findIndex(t=>t.id===state.active);
+  const sisa=state.tabs.map((t,i)=>({t,i})).filter(x=>!tutup.has(x.t.id));
+  if(iAktif>=0&&tutup.has(state.active)){
+    /* Tab terdekat yang tersisa; seri = yang kiri (perilaku tombol x lama). */
+    sisa.sort((a,b)=>Math.abs(a.i-iAktif)-Math.abs(b.i-iAktif)||a.i-b.i);
+    state.active=sisa.length?sisa[0].t.id:null;
+  }
+  state.tabs=state.tabs.filter(t=>!tutup.has(t.id));
+  if(!state.tabs.length)state.active=null;
+  renderAll();
+  return true;
+}
+function simpanEditor(){
+  const ta=$("#sql"),t=activeTab();
+  if(ta&&t&&t.type==="sql")t.sql=ta.value;
+}
+async function newSqlTab(connId,db,sqlAwal,opts={}){
+  if(!state.connections.length)return openConnectionDialog(null);
+  let c=connId?connById(connId):null;
+  if(!c){
+    const a=activeTab();
+    c=(a&&connById(a.connId))||state.connections.find(x=>cs(x.id).connected)||state.connections[0];
+    if(a&&c&&a.connId===c.id&&!db)db=a.db;
+  }
+  if(c&&!cs(c.id).connected){
+    const ok=await connectConn(c); if(!ok)return;
+  }
+  tabSeq++; if(!opts.title)sqlSeq++;
+  const t={id:"sql"+Date.now()+"-"+tabSeq,type:"sql",title:opts.title||`Query ${sqlSeq}.sql`,
+    connId:c?c.id:"",db:db||(c?cs(c.id).database:""),
+    sql:sqlAwal!==undefined?sqlAwal:"SELECT ",results:null,runError:"",showAll:{}};
+  state.tabs.push(t); state.active=t.id; renderAll();
+  if(t.connId&&t.db)loadSchema(t.connId,t.db);
+  const ta=$("#sql"); if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);cursorPos();}
+}
+function openTable(connId,db,table,kind,opts={}){
+  simpanEditor();
+  let t=state.tabs.find(x=>x.type==="table"&&x.connId===connId&&x.db===db&&x.table===table);
+  if(!t){
+    t={id:"t"+Date.now()+"-"+(++tabSeq),type:"table",title:table,connId,db,table,
+       kind:kind||"table",view:"data",pending:[],inserts:[],deletes:[],selected:[],
+       filters:[],filterDraft:null,page:1,pageSize:500,
+       sortColumn:"",sortDir:"",data:null,struct:null,loading:false,error:"",structError:""};
+    state.tabs.push(t);
+  }
+  state.active=t.id; renderAll();
+  if(!opts.deferLoad&&!t.data&&!t.loading)loadTableData(t);
+  return t;
+}
+
+/* ================= status bar & keadaan kosong ================= */
+function renderStatus(){
+  const t=activeTab(), c=t?connById(t.connId):null, s=c?cs(c.id):null;
+  $("#status").innerHTML=c?`
+    <span class="it"><span class="dot ${s.connected?"on":"off"}"></span><b class="${c.production?"prod-name":""}">${esc(c.name)}</b>
+      ${c.production?'<span class="badge prod">Produksi</span>':""}</span>
+    ${t&&t.db?`<span class="it mono">${esc(t.db)}</span>`:""}
+    <span class="it">${esc(s.serverVersion||typeLabel(c))}${s.connected?"":" · terputus"}</span>
+    ${c.readOnly?`<span class="it" style="color:var(--amber)">${ic("lock")}Read-only</span>`:`<span class="it">Bisa ditulis</span>`}
+    ${t&&t.db&&schemaOf(c.id,t.db)?`<span class="it">${ic("zap")}Skema di-cache · autocomplete aktif</span>`:""}
+    <span class="sp"></span><span class="it mono" id="cursor-pos"></span>`
+  :`<span class="it">${ic("db")}DBKuy${state.version?" "+esc(state.version):""}</span>
+    <span class="it">${state.connections.length?state.connections.length+" koneksi tersimpan":"Belum ada koneksi"}</span>
+    <span class="sp"></span><span class="it mono" id="cursor-pos"></span>`;
+  cursorPos();
+}
+function renderAll(){renderTree();renderTabs();renderContent();renderStatus();}
+function renderContent(){
+  if(state.bootError){
+    $("#content").innerHTML=`<div class="welcome"><div class="card">
+      <div class="mark">${ic("db")}</div><h1>DBKuy belum bisa mulai</h1>
+      <div class="err-box" style="margin:0 0 6px">${esc(state.bootError)}</div>
+      <div class="row"><button class="btn primary" id="boot-retry">${ic("refresh")}Coba lagi</button></div>
+    </div></div>`;
+    $("#boot-retry").onclick=()=>{state.bootError="";init();};
+    return;
+  }
+  if(!state.booted){$("#content").innerHTML=`<div class="loading">Menyiapkan DBKuy…</div>`;return;}
+  const t=activeTab();
+  if(!t)return renderWelcome();
+  if(t.type==="sql")renderSql(t);
+  else if(t.type==="erd")renderERD(t);
+  else if(t.type==="search")renderSearch(t);
+  else if(t.type==="ddl")renderDDL(t);
+  else renderTable(t);
+}
+function renderWelcome(){
+  const ada=state.connections.length>0;
+  const terhubung=state.connections.some(c=>cs(c.id).connected);
+  $("#content").innerHTML=`<div class="welcome"><div class="card">
+    <div class="mark">${ic("db")}</div>
+    <h1>${ada?"Pilih koneksi untuk mulai":"Selamat datang di DBKuy"}</h1>
+    ${ada
+      ?`<p>Hubungkan salah satu koneksi di sebelah kiri, lalu klik dua kali tabel untuk melihat datanya
+          atau buka Query Baru untuk menulis SQL dengan autocomplete dari skema asli.</p>`
+      :`<p>Database manager ringan untuk MySQL/MariaDB dan SQLite. Belum ada koneksi tersimpan —
+          buat koneksi pertamamu, tidak sampai semenit.</p>
+        <p>Password MySQL disimpan di Windows Credential Manager, bukan file teks biasa.</p>`}
+    <div class="row">
+      <button class="btn primary" id="w-new">${ic("plus")}Koneksi Baru</button>
+      ${terhubung?`<button class="btn" id="w-query">${ic("code")}Query Baru</button>`
+                 :`<button class="btn" id="w-sqlite">${ic("file")}Buat file SQLite baru</button>`}
+    </div>
+    <div class="tip"><b>Belum punya database untuk dicoba?</b> Buat file SQLite baru, misalnya
+      <span class="mono">coba.db</span> di folder Dokumen — file-nya dibuatkan otomatis. Setelah terhubung,
+      buka Query Baru dan jalankan <span class="mono">CREATE TABLE produk (id INTEGER PRIMARY KEY, nama TEXT, stok INTEGER);</span>
+      lalu tabelnya langsung muncul di pohon sebelah kiri.</div>
+  </div></div>`;
+  $("#w-new").onclick=()=>openConnectionDialog(null);
+  const q=$("#w-query"); if(q)q.onclick=()=>newSqlTab();
+  const sq=$("#w-sqlite"); if(sq)sq.onclick=()=>openConnectionDialog(null,"sqlite");
+}
+
+/* ================= SQL editor (editor mockup, bukan CodeMirror) ================= */
+const KEYWORDS=["SELECT","FROM","WHERE","JOIN","LEFT JOIN","INNER JOIN","RIGHT JOIN","ON","GROUP BY","ORDER BY",
+ "HAVING","LIMIT","OFFSET","INSERT INTO","VALUES","UPDATE","SET","DELETE FROM","CREATE TABLE",
+ "ALTER TABLE","DROP TABLE","AS","AND","OR","NOT","NULL","IS NULL","IS NOT NULL","IN","LIKE","BETWEEN","DISTINCT",
+ "CASE","WHEN","THEN","ELSE","END","UNION","ALL","ASC","DESC","EXISTS","WITH","PRIMARY KEY","REFERENCES","DEFAULT"];
+const FN_UMUM=["COUNT","SUM","AVG","MIN","MAX","COALESCE","ROUND","ABS","LENGTH","UPPER","LOWER","TRIM","REPLACE","CAST"];
+const FN_MYSQL=["NOW","CURDATE","CURTIME","CONCAT","DATE_FORMAT","IFNULL","IF","DATEDIFF","DATE_ADD","DATE_SUB",
+ "YEAR","MONTH","DAY","HOUR","UNIX_TIMESTAMP","FROM_UNIXTIME","GROUP_CONCAT","SUBSTRING","LAST_INSERT_ID","RAND"];
+const FN_SQLITE=["strftime","datetime","date","time","julianday","printf","ifnull","nullif","typeof","instr",
+ "substr","hex","random","last_insert_rowid","changes","total","group_concat"];
+const KWSET=new Set(KEYWORDS.flatMap(k=>k.split(" ")).concat(["INTO","TABLE","PRIMARY","KEY","INDEX","VIEW",
+ "TEMPORARY","IF","IGNORE","QUICK","LOW_PRIORITY","RETURNING","FOR","USING","CROSS","FULL","OUTER","NATURAL"]));
+const FNSET=new Set(FN_UMUM.concat(FN_MYSQL,FN_SQLITE).map(f=>f.toUpperCase()));
+const fungsiDialek=c=>FN_UMUM.map(f=>[f,"fungsi"]).concat(
+  c&&c.type==="sqlite"?FN_SQLITE.map(f=>[f,"fungsi SQLite"]):FN_MYSQL.map(f=>[f,"fungsi MySQL"]));
+
+function highlight(src){
+  const re=/(--[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/)|('(?:[^']|'')*')|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][\w]*)|(<=|>=|<>|!=|[=<>+\-*/%(),.;])/g;
+  let out="",last=0,m;
+  while((m=re.exec(src))){
+    out+=esc(src.slice(last,m.index));
+    if(m[1])out+=`<span class="t-com">${esc(m[1])}</span>`;
+    else if(m[2])out+=`<span class="t-str">${esc(m[2])}</span>`;
+    else if(m[3])out+=`<span class="t-num">${esc(m[3])}</span>`;
+    else if(m[4]){
+      const u=m[4].toUpperCase();
+      out+=KWSET.has(u)?`<span class="t-kw">${esc(m[4])}</span>`
+          :FNSET.has(u)?`<span class="t-fn">${esc(m[4])}</span>`:esc(m[4]);
+    } else out+=`<span class="t-op">${esc(m[5])}</span>`;
+    last=re.lastIndex;
+  }
+  return out+esc(src.slice(last))+"\n";
+}
+
+function renderSql(t){
+  const c=connById(t.connId), s=c?cs(c.id):null;
+  const dbs=s&&s.databases.length?s.databases:(t.db?[t.db]:[]);
+  $("#content").innerHTML=`
+  <div class="toolbar">
+    <button class="btn run" id="run-btn">${ic("play")}Jalankan</button>
+    <span class="hint"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+    <span class="dot ${s&&s.connected?"on":"off"}" title="${s&&s.connected?"Terhubung":"Terputus"}"></span>
+    <select class="ctx-sel" id="sql-conn" title="Koneksi aktif tab ini">
+      ${state.connections.map(x=>`<option value="${esc(x.id)}" ${x.id===t.connId?"selected":""}>${esc(x.name)}${x.production?" · PRODUKSI":""}${x.readOnly?" · read-only":""}${cs(x.id).connected?"":" (terputus)"}</option>`).join("")}
+    </select>
+    <select class="ctx-sel mono" id="sql-db" title="Database aktif tab ini">
+      ${dbs.map(db=>`<option value="${esc(db)}" ${db===t.db?"selected":""}>${esc(db)}</option>`).join("")}
+    </select>
+    ${c&&c.production?'<span class="badge prod">Produksi</span>':""}
+    ${c&&c.readOnly?'<span class="badge ro">Read-only</span>':""}
+    <button class="iconbtn" id="history-btn" title="Riwayat query">${ic("history")}</button>
+    <button class="iconbtn" id="format-btn" title="Rapikan SQL">${ic("code")}</button>
+    <button class="btn sm ghost" id="sql-open-file" title="Buka file .sql dari komputer">${ic("folder")}Buka .sql</button>
+    <button class="btn sm ghost" id="sql-save-file" title="Simpan tab ini ke file .sql">${ic("save")}Simpan File</button>
+    <button class="btn sm ghost" id="sql-scripts" title="Script tersimpan di folder data DBKuy">${ic("star")}Script</button>
+    <div class="sp"></div>
+    <span class="hint"><kbd>Ctrl</kbd>+<kbd>Space</kbd> autocomplete</span>
+  </div>
+  <div id="editor-wrap">
+    <div id="gutter"></div>
+    <div id="code">
+      <pre id="hl" aria-hidden="true"></pre>
+      <textarea id="sql" spellcheck="false" autocomplete="off" aria-label="Editor SQL"></textarea>
+      <div id="ac"></div>
+    </div>
+  </div>
+  <div id="result-zone" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`;
+  const ta=$("#sql"); ta.value=t.sql||"";
+  syncEditor(); renderResults(t);
+  ta.addEventListener("input",()=>{t.sql=ta.value;syncEditor();updateAutocomplete(false);});
+  ta.addEventListener("scroll",syncScroll);
+  ta.addEventListener("click",()=>{hideAC();cursorPos();});
+  ta.addEventListener("keyup",e=>{if(!["ArrowDown","ArrowUp","Enter","Tab","Escape"].includes(e.key))cursorPos();});
+  ta.addEventListener("keydown",editorKeys);
+  $("#run-btn").onclick=()=>runQuery();
+  $("#history-btn").onclick=()=>openHistory(t);
+  $("#sql-open-file").onclick=()=>bukaFileSQL();
+  $("#sql-save-file").onclick=()=>simpanTabKeFile(t);
+  $("#sql-scripts").onclick=()=>openScripts();
+  $("#format-btn").onclick=()=>{
+    t.sql=ta.value.replace(/\b(select|from|where|left join|inner join|right join|join|group by|order by|having|limit|insert into|update|delete from)\b/gi,
+      (m,p,off)=>off===0||/\n\s*$/.test(ta.value.slice(0,off))?m.toUpperCase():"\n"+m.toUpperCase());
+    ta.value=t.sql;syncEditor();toast("SQL dirapikan");};
+  $("#sql-conn").onchange=async e=>{
+    simpanEditor();
+    const baru=connById(e.target.value); if(!baru)return renderContent();
+    if(!cs(baru.id).connected&&!(await connectConn(baru)))return renderAll();
+    t.connId=baru.id; t.db=cs(baru.id).database||cs(baru.id).databases[0]||"";
+    t.results=null; t.runError="";
+    renderAll(); if(t.db)loadSchema(t.connId,t.db);
+  };
+  $("#sql-db").onchange=e=>{
+    simpanEditor(); t.db=e.target.value;
+    if(c)cs(c.id).dbOpen[t.db]=true;
+    renderTree(); renderStatus(); loadSchema(t.connId,t.db);
+    const x=$("#sql"); if(x)x.focus();
+  };
+}
+function syncEditor(){
+  const ta=$("#sql");if(!ta)return;
+  $("#hl").innerHTML=highlight(ta.value);
+  const n=ta.value.split("\n").length;
+  $("#gutter").innerHTML=Array.from({length:n},(_,i)=>i+1).join("<br>");
+  syncScroll();cursorPos();
+}
+function syncScroll(){
+  const ta=$("#sql");if(!ta)return;
+  $("#hl").scrollTop=ta.scrollTop;$("#hl").scrollLeft=ta.scrollLeft;
+  $("#gutter").style.paddingTop=(14-ta.scrollTop)+"px";
+}
+function cursorPos(){
+  const ta=$("#sql"),el=$("#cursor-pos");if(!ta||!el)return;
+  const before=ta.value.slice(0,ta.selectionStart),lines=before.split("\n");
+  el.textContent=`Baris ${lines.length}, Kolom ${lines[lines.length-1].length+1}`;
+}
+
+/* ---- autocomplete sadar konteks, dari cache skema asli ----
+   Batas jujur (rancangan): subquery bertumpuk / CTE berantai sarannya bisa
+   kurang tepat; query harian biasa tertutup. */
+let ac={items:[],sel:0,from:0,open:false,partial:"",force:false};
+function statementAround(src,pos){
+  /* batas statement dari token ; sungguhan, bukan ; di dalam string/komentar */
+  let awal=0,akhir=src.length;
+  for(const tk of sqlTokens(src)){
+    if(tk.t==="sym"&&tk.v===";"){
+      if(tk.e<=pos)awal=tk.e;
+      else if(tk.s>=pos){akhir=tk.s;break;}
+    }
+  }
+  return {teks:src.slice(awal,akhir),awal};
+}
+function aliasMap(stmt,sk){
+  const map={},used=[],aliasDari={};
+  if(!sk)return {map,used,aliasDari};
+  const asli={}; sk.tables.forEach(t=>asli[t.name.toLowerCase()]=t.name);
+  sk.tables.forEach(t=>map[t.name.toLowerCase()]=t.name);   /* tabel. langsung juga jalan */
+  const re=/\b(?:FROM|JOIN|UPDATE|INTO)\s+(?:OR\s+(?:IGNORE|REPLACE|ABORT|FAIL|ROLLBACK)\s+)?(?:[`"\[]?[A-Za-z_]\w*[`"\]]?\s*\.\s*)?[`"\[]?([A-Za-z_]\w*)[`"\]]?(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?/gi;
+  let m;
+  const catat=(nama,alias)=>{
+    const tbl=asli[String(nama).toLowerCase()]; if(!tbl)return;
+    if(!used.includes(tbl))used.push(tbl);
+    map[tbl.toLowerCase()]=tbl;
+    if(alias&&!KWSET.has(alias.toUpperCase())){map[alias.toLowerCase()]=tbl;aliasDari[tbl]=alias;}
+  };
+  while((m=re.exec(stmt)))catat(m[1],m[2]);
+  /* FROM produk p, kategori k — tabel sesudah koma di klausa FROM */
+  const fm=/\bFROM\s+([\s\S]*?)(?=\bWHERE\b|\bGROUP\b|\bORDER\b|\bLIMIT\b|\bJOIN\b|\bLEFT\b|\bINNER\b|\bRIGHT\b|$)/i.exec(stmt);
+  if(fm)for(const bagian of fm[1].split(",")){
+    const mm=/^\s*(?:[`"\[]?[A-Za-z_]\w*[`"\]]?\s*\.\s*)?[`"\[]?([A-Za-z_]\w*)[`"\]]?(?:\s+(?:AS\s+)?([A-Za-z_]\w*))?/.exec(bagian);
+    if(mm)catat(mm[1],mm[2]);
+  }
+  return {map,used,aliasDari};
+}
+function kolomItem(t,connId,db,tbl,col,pakaiTabel){
+  const st=state.structs[tkey(connId,db,tbl)];
+  const fk=st&&(st.foreignKeys||[]).find(f=>f.column===col.name);
+  const rincian=(pakaiTabel?tbl+" · ":"")+(col.type||"")
+    +(col.pk?" · PK":"")+(fk?` · FK → ${fk.refTable}.${fk.refColumn}`:"");
+  return {label:col.name,detail:rincian,kind:col.pk?"pk":"col",tag:col.pk?"PK":"kol"};
+}
+function acContext(force){
+  const ta=$("#sql"),t=activeTab(); if(!ta||!t||t.type!=="sql")return null;
+  const c=connById(t.connId), sk=schemaOf(t.connId,t.db);
+  const pos=ta.selectionStart;
+  const {teks,awal}=statementAround(ta.value,pos);
+  const stmt=ta.value.slice(awal,pos);
+  const {map,used,aliasDari}=aliasMap(teks,sk);
+
+  /* saran ON dari foreign key asli (struktur dimuat malas saat dibutuhkan) */
+  const onM=/\bON\s+([A-Za-z_]\w*)?$/i.exec(stmt);
+  if(onM&&sk&&used.length>1){
+    ensureStructures(t.connId,t.db,used).then(berubah=>{
+      if(berubah&&$("#sql")&&document.activeElement===$("#sql"))updateAutocomplete(ac.force);});
+    const saran=[];
+    for(const tbl of used){
+      const st=state.structs[tkey(t.connId,t.db,tbl)]; if(!st)continue;
+      for(const fk of st.foreignKeys||[]){
+        const ref=used.find(u=>u.toLowerCase()===String(fk.refTable).toLowerCase());
+        if(!ref)continue;
+        const a1=aliasDari[ref]||ref, a2=aliasDari[tbl]||tbl;
+        saran.push({label:`${a1}.${fk.refColumn} = ${a2}.${fk.column}`,
+          detail:"foreign key"+(fk.name?" "+fk.name:""),kind:"tbl",tag:"FK"});
+      }
+    }
+    if(saran.length){
+      const partial=onM[1]||"";
+      return {title:"Kondisi ON dari foreign key",partial,from:pos-partial.length,items:saran};
+    }
+  }
+
+  const dot=stmt.match(/([A-Za-z_]\w*)\.([A-Za-z_]\w*)?$/);
+  if(dot&&sk&&map[dot[1].toLowerCase()]){
+    const tbl=map[dot[1].toLowerCase()],partial=dot[2]||"";
+    ensureStructures(t.connId,t.db,[tbl]).then(berubah=>{
+      if(berubah&&ac.open)updateAutocomplete(ac.force);});
+    const info=tableOf(t.connId,t.db,tbl);
+    return {title:`Kolom ${tbl}`,partial,from:pos-partial.length,
+      items:(info?info.columns||[]:[]).map(col=>kolomItem(t,t.connId,t.db,tbl,col,false))};
+  }
+  const word=(stmt.match(/[A-Za-z_]\w*$/)||[""])[0];
+  const head=stmt.slice(0,stmt.length-word.length);
+  if(/\b(FROM|JOIN|UPDATE|INTO|TABLE)\s+(?:OR\s+(?:IGNORE|REPLACE|ABORT|FAIL|ROLLBACK)\s+)?$/i.test(head)
+     ||/\b(FROM|JOIN|UPDATE|INTO)\s+$/i.test(stmt)){
+    const partial=/\s$/.test(stmt)?"":word;
+    if(!sk){ if(t.db)loadSchema(t.connId,t.db); return null; }
+    return {title:"Tabel & view · "+t.db,partial,from:pos-partial.length,
+      items:sk.tables.map(x=>({label:x.name,
+        detail:x.kind==="view"?"view":(x.rowEstimate>=0?"±"+fmtN(x.rowEstimate)+" baris":"tabel"),
+        kind:"tbl",tag:x.kind==="view"?"view":"tbl"}))};
+  }
+  if(!force&&word.length<2&&!/\s$/.test(stmt)&&!/[,(=]$/.test(stmt))return null;
+  if(!force&&!word&&!/\b(SELECT|WHERE|AND|OR|ON|SET|HAVING|BY|WHEN|THEN)\s*$/i.test(stmt)
+     &&!/[,(=]\s*$/.test(stmt))return null;
+  const cols=[];
+  if(sk){
+    ensureStructures(t.connId,t.db,used).then(berubah=>{
+      if(berubah&&ac.open)updateAutocomplete(ac.force);});
+    for(const tbl of used){
+      const info=tableOf(t.connId,t.db,tbl);
+      for(const col of info?info.columns||[]:[])cols.push(kolomItem(t,t.connId,t.db,tbl,col,true));
+    }
+  }
+  return {title:used.length?"Kolom, kata kunci & fungsi":"Kata kunci & fungsi",
+    partial:word,from:pos-word.length,
+    items:cols.concat(
+      KEYWORDS.map(k=>({label:k,detail:"kata kunci",kind:"kw",tag:"SQL"})),
+      fungsiDialek(c).map(f=>({label:f[0]+"()",detail:f[1],kind:"fn",tag:"fn",insert:f[0]+"("})))};
+}
+function updateAutocomplete(force){
+  const ctx=acContext(force);
+  if(!ctx)return hideAC();
+  const p=ctx.partial.toLowerCase();
+  let items=ctx.items.filter(i=>!p||i.label.toLowerCase().includes(p));
+  items.sort((a,b)=>(b.label.toLowerCase().startsWith(p)-a.label.toLowerCase().startsWith(p)));
+  if(!items.length)return hideAC();
+  ac={items:items.slice(0,40),sel:0,from:ctx.from,open:true,partial:ctx.partial,title:ctx.title,force:!!force};
+  drawAC();
+}
+function drawAC(){
+  const box=$("#ac"),ta=$("#sql");if(!box||!ta)return;
+  const p=ac.partial;
+  box.innerHTML=`<div class="ac-head"><span>${esc(ac.title)}</span><span>${ac.items.length} saran</span></div>
+   <div id="ac-list">${ac.items.map((i,n)=>{
+     let lb=esc(i.label);
+     if(p){const j=i.label.toLowerCase().indexOf(p.toLowerCase());
+       if(j>=0)lb=esc(i.label.slice(0,j))+"<b>"+esc(i.label.slice(j,j+p.length))+"</b>"+esc(i.label.slice(j+p.length));}
+     return `<div class="ac-item ${n===ac.sel?"sel":""}" data-i="${n}">
+       <span class="k k-${i.kind}">${esc(i.tag)}</span><span class="lb">${lb}</span>
+       <span class="dt">${esc(i.detail)}</span></div>`;}).join("")}</div>
+   <div class="ac-foot">Panah pilih · <kbd>Enter</kbd> pakai · <kbd>Esc</kbd> tutup</div>`;
+  box.style.display="block";
+  const before=ta.value.slice(0,ta.selectionStart),lines=before.split("\n");
+  const cv=drawAC._cv||(drawAC._cv=document.createElement("canvas").getContext("2d"));
+  cv.font='13.5px "Cascadia Code",Consolas,"DejaVu Sans Mono",monospace';
+  const cw=cv.measureText("M").width;
+  const code=$("#code");
+  let x=18+lines[lines.length-1].length*cw-ta.scrollLeft;
+  let y=14+lines.length*20-ta.scrollTop+4;
+  x=Math.max(6,Math.min(x,code.clientWidth-368));
+  const bh=box.offsetHeight;
+  if(y+bh>code.clientHeight+170)y=Math.max(6,y-bh-24);
+  box.style.left=x+"px";box.style.top=y+"px";
+  $$("#ac .ac-item").forEach(el=>{
+    el.onmousedown=e=>{e.preventDefault();ac.sel=+el.dataset.i;acceptAC();};
+    el.onmouseenter=()=>{ac.sel=+el.dataset.i;
+      $$("#ac .ac-item").forEach((x2,n)=>x2.classList.toggle("sel",n===ac.sel));};});
+  const selEl=$(`#ac .ac-item[data-i="${ac.sel}"]`);
+  if(selEl)selEl.scrollIntoView({block:"nearest"});
+}
+function hideAC(){ac.open=false;const b=$("#ac");if(b)b.style.display="none";}
+function acceptAC(){
+  const ta=$("#sql"),i=ac.items[ac.sel],t=activeTab();if(!i||!ta)return;
+  const ins=i.insert||i.label,pos=ta.selectionStart;
+  ta.value=ta.value.slice(0,ac.from)+ins+ta.value.slice(pos);
+  const np=ac.from+ins.length;
+  if(t)t.sql=ta.value;
+  hideAC();syncEditor();ta.focus();ta.setSelectionRange(np,np);cursorPos();
+}
+function editorKeys(e){
+  const ta=e.target;
+  if(e.ctrlKey&&e.code==="Space"){e.preventDefault();updateAutocomplete(true);return;}
+  if(e.ctrlKey&&e.key==="Enter"){e.preventDefault();hideAC();runQuery();return;}
+  if(ac.open){
+    if(e.key==="ArrowDown"){e.preventDefault();ac.sel=Math.min(ac.items.length-1,ac.sel+1);drawAC();return;}
+    if(e.key==="ArrowUp"){e.preventDefault();ac.sel=Math.max(0,ac.sel-1);drawAC();return;}
+    if(e.key==="Enter"||e.key==="Tab"){e.preventDefault();acceptAC();return;}
+    if(e.key==="Escape"){e.preventDefault();hideAC();return;}
+  }
+  if(e.key==="Tab"){e.preventDefault();
+    ta.setRangeText("  ",ta.selectionStart,ta.selectionEnd,"end");
+    const t=activeTab(); if(t)t.sql=ta.value; syncEditor();}
+}
+
+/* ================= validasi query berbahaya =================
+   Aturan dari validasi mockup yang teruji 34/34, diperiksa PER STATEMENT,
+   bukan seluruh editor. Scanner sadar komentar (--, #, /* *\/), string, dan
+   identifier terkuotasi, jadi kata WHERE di komentar/string tidak dihitung
+   dan ; di dalam string tidak memecah statement. WHERE yang dihitung hanya
+   kedalaman kurung 0 — WHERE milik subquery saja tetap kena alert.
+   SATU beda penting dari mockup: komentar kondisional MySQL /*! ... *\/ dan
+   /*!40101 ... *\/ (juga /*M! ... *\/ MariaDB) DIEKSEKUSI server, jadi isinya
+   diperlakukan sebagai kode SQL hidup di sini. Backend juga menjaganya;
+   UI harus kena lebih dulu. */
+function sqlTokens(src){
+  const out=[];let i=0,cond=0;
+  while(i<src.length){
+    const c=src[i],c2=src.slice(i,i+2);
+    if(/\s/.test(c)){i++;continue;}
+    if(src.slice(i,i+3)==="/*!"||src.slice(i,i+4)==="/*M!"){   /* kode hidup, bukan komentar */
+      i+=src.slice(i,i+3)==="/*!"?3:4;
+      while(i<src.length&&/\d/.test(src[i]))i++;               /* nomor versi /*!40101 */
+      cond++; continue;}
+    if(cond>0&&c2==="*/"){i+=2;cond--;continue;}
+    if(c2==="--"||c==="#"){while(i<src.length&&src[i]!=="\n")i++;continue;}
+    if(c2==="/*"){const e=src.indexOf("*/",i+2);i=e<0?src.length:e+2;continue;}
+    if(c==="'"){ // string: '' dan \' adalah escape
+      const s=i++;let v="";
+      while(i<src.length){
+        if(src[i]==="\\"&&i+1<src.length){v+=src[i+1];i+=2;continue;}
+        if(src[i]==="'"){if(src[i+1]==="'"){v+="'";i+=2;continue;}i++;break;}
+        v+=src[i++];}
+      out.push({t:"str",v,s,e:i});continue;}
+    if(c==="`"||c==='"'||c==="["){ // identifier: `produk`, "produk", [produk]
+      const close=c==="["?"]":c,s=i++;let v="";
+      while(i<src.length){
+        if(src[i]===close){if(close!=="]"&&src[i+1]===close){v+=close;i+=2;continue;}i++;break;}
+        v+=src[i++];}
+      out.push({t:"ident",v,s,e:i});continue;}
+    let m;
+    if((m=/^[A-Za-z_$][A-Za-z0-9_$]*/.exec(src.slice(i)))){
+      out.push({t:"word",v:m[0].toUpperCase(),raw:m[0],s:i,e:i+m[0].length});i+=m[0].length;continue;}
+    if((m=/^\d+(?:\.\d+)?/.exec(src.slice(i)))){
+      out.push({t:"num",v:m[0],s:i,e:i+m[0].length});i+=m[0].length;continue;}
+    const sym=["<=",">=","<>","!=","==","||","&&"].includes(c2)?c2:c;
+    out.push({t:"sym",v:sym,s:i,e:i+sym.length});i+=sym.length;
+  }
+  return out;
+}
+function splitStatements(src){
+  const toks=sqlTokens(src),out=[];let cur=[],start=0;
+  const push=end=>{if(cur.length)out.push({sql:src.slice(start,end).trim(),toks:cur});cur=[];};
+  for(const t of toks){
+    if(t.t==="sym"&&t.v===";"){push(t.e);start=t.e;}
+    else cur.push(t);
+  }
+  push(src.length);
+  for(const st of out){ // kedalaman kurung tiap token
+    let d=0;
+    for(const t of st.toks){
+      if(t.t==="sym"&&t.v===")")d=Math.max(0,d-1);
+      t.d=d;
+      if(t.t==="sym"&&t.v==="(")d++;
+    }
+  }
+  return out;
+}
+const isW=(t,...ws)=>!!t&&t.t==="word"&&ws.includes(t.v);
+function sqlName(toks,i){ // nama mungkin berkualifikasi: pos_contoh.produk
+  if(!toks[i]||!(toks[i].t==="word"||toks[i].t==="ident"))return null;
+  const parts=[toks[i].t==="word"?toks[i].raw:toks[i].v];i++;
+  while(toks[i]&&toks[i].t==="sym"&&toks[i].v==="."&&toks[i+1]&&(toks[i+1].t==="word"||toks[i+1].t==="ident")){
+    parts.push(toks[i+1].t==="word"?toks[i+1].raw:toks[i+1].v);i+=2;}
+  return {full:parts.join("."),last:parts[parts.length-1],next:i};
+}
+function topWord(toks,word,from=0){
+  for(let i=from;i<toks.length;i++)if(toks[i].d===0&&isW(toks[i],word))return i;
+  return -1;
+}
+function whereState(toks,verbIdx){
+  const wi=topWord(toks,"WHERE",verbIdx);
+  if(wi<0)return "tanpa-where";
+  let end=toks.length;
+  for(let i=wi+1;i<toks.length;i++)
+    if(toks[i].d===0&&isW(toks[i],"ORDER","GROUP","LIMIT","OFFSET","RETURNING","FOR")){end=i;break;}
+  let cond=toks.slice(wi+1,end);
+  while(cond.length>2&&cond[0].v==="("&&cond[cond.length-1].v===")"&&
+        cond.slice(1,-1).every(t=>t.d>0))cond=cond.slice(1,-1);
+  const key=cond.map(t=>t.t==="str"?"?":t.v).join(" ");
+  /* WHERE 1 / 1=1 / TRUE (termasuk dalam kurung) = selalu benar;
+     WHERE 1=1 AND id=3 tidak sama persis, jadi aman. */
+  if(["1","TRUE","1 = 1","1 == 1","TRUE = TRUE"].includes(key))return "where-selalu-benar";
+  if(cond.length===3&&cond[0].t==="num"&&cond[2].t==="num"&&cond[0].v===cond[2].v
+     &&(cond[1].v==="="||cond[1].v==="=="))return "where-selalu-benar";
+  return "aman";
+}
+function limitOf(toks,verbIdx){
+  const li=topWord(toks,"LIMIT",verbIdx);
+  return li>=0&&toks[li+1]&&toks[li+1].t==="num"?toks[li+1].v:null;
+}
+function analyzeStatement(st){
+  const toks=st.toks,info={sql:st.sql,verb:null,write:false,danger:null};
+  let vi=toks.findIndex(t=>t.t==="word");
+  if(vi<0||toks[0].v==="(")return info; // mis. (SELECT ...) UNION ...
+  if(isW(toks[vi],"WITH")){ // kata kerja utama sesudah CTE, di tingkat atas
+    vi=toks.findIndex((t,i)=>i>vi&&t.d===0&&isW(t,"DELETE","UPDATE","INSERT","REPLACE","SELECT"));
+    if(vi<0)return info;
+  }
+  const verb=toks[vi].v;info.verb=verb;
+  info.write=["INSERT","UPDATE","DELETE","REPLACE","CREATE","ALTER","DROP","TRUNCATE"].includes(verb);
+  let i=vi+1;
+  if(verb==="DELETE"||verb==="UPDATE"){
+    while(isW(toks[i],"LOW_PRIORITY","QUICK","IGNORE"))i++;
+    if(verb==="UPDATE"&&isW(toks[i],"OR"))i+=2;   /* SQLite: UPDATE OR IGNORE tabel ... */
+    if(verb==="DELETE"){
+      if(isW(toks[i],"FROM"))i++;
+      else{const fi=topWord(toks,"FROM",i);i=fi<0?i:fi+1;} // DELETE p FROM produk p ...
+    }
+    const n=sqlName(toks,i);
+    info.table=n?n.last:null;info.label=n?n.full:"(tabel tidak terbaca)";
+    const w=whereState(toks,vi);
+    if(w!=="aman")info.danger={reason:w,limit:limitOf(toks,vi)};
+  }else if(verb==="TRUNCATE"){
+    if(isW(toks[i],"TABLE"))i++;
+    const n=sqlName(toks,i);
+    info.table=n?n.last:null;info.label=n?n.full:"(tabel tidak terbaca)";
+    info.danger={reason:"selalu-konfirmasi",limit:null};
+  }else if(verb==="DROP"){
+    /* DROP apa pun selalu konfirmasi: TABLE/DATABASE/SCHEMA/VIEW/INDEX/dll. */
+    if(isW(toks[i],"TEMPORARY"))i++;
+    if(isW(toks[i],"TABLE","DATABASE","SCHEMA","VIEW","INDEX","TRIGGER","PROCEDURE","FUNCTION","EVENT","USER")){
+      info.object=toks[i].v==="TABLE"?"tabel":toks[i].v==="DATABASE"||toks[i].v==="SCHEMA"?"database":toks[i].v.toLowerCase();
+      i++;
+    }else info.object="objek";
+    if(isW(toks[i],"IF"))i+=2; // IF EXISTS
+    const names=[];let n=sqlName(toks,i);
+    while(n){names.push(n);i=n.next;
+      if(toks[i]&&toks[i].v===","){n=sqlName(toks,i+1);}else break;}
+    info.table=names.length===1?names[0].last:null;
+    info.label=names.length?names.map(x=>x.full).join(", "):"(nama tidak terbaca)";
+    info.danger={reason:"selalu-konfirmasi",limit:null};
+  }
+  return info;
+}
+function validateSql(src){
+  const statements=splitStatements(src).map(analyzeStatement);
+  return {statements,
+    dangers:statements.filter(s=>s.danger),
+    writes:statements.filter(s=>s.write)};
+}
+
+/* ---- alert berbahaya: satu alert untuk semua statement berbahaya ---- */
+function dangerTitle(d){
+  const nm=d.label;
+  if(d.verb==="DROP")return `DROP ${d.object==="database"?"DATABASE":d.object==="tabel"?"TABLE":String(d.object||"objek").toUpperCase()} ${nm}`;
+  if(d.verb==="TRUNCATE")return `TRUNCATE tabel ${nm}`;
+  return d.danger.reason==="where-selalu-benar"
+    ? `${d.verb} dengan WHERE yang selalu benar di tabel ${nm}`
+    : `${d.verb} tanpa WHERE di tabel ${nm}`;
+}
+function perkiraanBaris(t,nama){
+  /* dari rowEstimate cache skema asli; tidak diketahui = tanpa angka, jangan karang */
+  const info=t?tableOf(t.connId,t.db,nama):null;
+  return info&&info.rowEstimate>=0?` (perkiraan ${fmtN(info.rowEstimate)} baris)`:"";
+}
+function dangerText(d,t){
+  const nm=`<span class="mono">${esc(d.label)}</span>`;
+  const rows=perkiraanBaris(t,d.table);
+  if(d.verb==="DROP")return d.object==="database"
+    ? `Database ${nm} beserta <b>semua tabel dan datanya</b> akan dihapus. Ini tidak bisa dibatalkan dari aplikasi.`
+    : d.object==="tabel"
+    ? `Tabel ${nm}${rows} beserta <b>seluruh datanya</b> akan dihapus. Ini tidak bisa dibatalkan dari aplikasi.`
+    : `${esc(d.object||"Objek")} ${nm} akan dihapus. Ini tidak bisa dibatalkan dari aplikasi.`;
+  if(d.verb==="TRUNCATE")
+    return `<b>Semua baris</b> di tabel ${nm}${rows} akan dikosongkan. Struktur tabelnya tetap ada, datanya tidak.`;
+  const aksi=d.verb==="DELETE"?"terhapus":"berubah";
+  const sebab=d.danger.reason==="where-selalu-benar"
+    ? `WHERE-nya <b>selalu benar</b>, jadi sama saja semua baris kena — syaratnya tidak membatasi apa pun.`
+    : `Query ini <b>tidak punya WHERE</b> tingkat atas. Kalau ini karena WHERE-nya tertinggal atau salah ketik, pilih Tidak dan perbaiki dulu.`;
+  if(d.danger.limit)
+    return `<b>Hingga ${esc(d.danger.limit)} baris</b> di tabel ${nm}${rows} akan ${aksi}, dan baris mana yang kena tidak ditentukan syarat apa pun. ${sebab}`;
+  return `<b>Semua baris</b> di tabel ${nm}${rows} akan ${aksi}. ${sebab}`;
+}
+function alertCtx(c,t){
+  return `<div class="danger-ctx">Koneksi <b class="${c.production?"prod-name":""}">${esc(c.name)}</b>${c.production?' <span class="badge prod">Produksi</span>':""}
+    · database <span class="mono">${esc(t.db)}</span></div>`;
+}
+function editorRestore(){
+  const ta=$("#sql");if(!ta)return null;
+  const s=ta.selectionStart,e=ta.selectionEnd;
+  return ()=>{const x=$("#sql");if(x){x.focus();x.setSelectionRange(s,e);}};
+}
+/* items: [{title,textHTML,sql}] — dipakai alert frontend DAN jaring pengaman backend */
+function confirmDangerItems(items,c,t,onYes){
+  const satu=items.length===1;
+  const pulih=editorRestore();
+  showModal(`<div class="m-head"><span class="danger-ic">${ic("warn")}</span>
+      <div style="flex:1;min-width:0"><h2>${satu?esc(items[0].title)
+        :items.length+" query berbahaya perlu konfirmasi"}</h2>${alertCtx(c,t)}</div></div>
+    <div class="m-body">
+      ${items.map(d=>`<div class="danger-item">
+        ${satu?"":`<p><b>${esc(d.title)}</b></p>`}
+        <p>${d.textHTML}</p>
+        <pre class="danger-sql">${esc(d.sql)}</pre></div>`).join("")}
+      <p style="margin-top:13px;font-size:12.5px;color:var(--muted)">Belum ada yang dijalankan.
+        ${satu?"Tetap jalankan query ini?":"Tetap jalankan semuanya?"}</p>
+    </div>
+    <div class="m-foot"><div class="sp"></div>
+      <button class="btn" id="danger-no">Tidak</button>
+      <button class="btn danger-yes" id="danger-yes">Ya, jalankan</button></div>`,
+    {cls:"danger",backdrop:false,onClose:pulih});
+  /* Tidak (dan Esc, lewat penangan global) = tidak memanggil ExecuteSQL, teks utuh */
+  $("#danger-no").onclick=closeModal;
+  $("#danger-yes").onclick=()=>{modalOpts=null;$("#overlay").style.display="none";$("#overlay").innerHTML="";onYes();};
+  $("#danger-no").focus(); // Enter tidak sengaja = Tidak, bukan Ya
+}
+function confirmDanger(dangers,c,t,onYes){
+  confirmDangerItems(dangers.map(d=>({title:dangerTitle(d),textHTML:dangerText(d,t),sql:d.sql})),c,t,onYes);
+}
+function confirmDangerBackend(dangers,c,t,onYes){
+  const judul={delete_no_where:"DELETE tanpa WHERE",update_no_where:"UPDATE tanpa WHERE",
+    where_always_true:"Query dengan WHERE yang selalu benar",drop:"DROP",truncate:"TRUNCATE"};
+  confirmDangerItems((dangers||[]).map(d=>({
+    title:(judul[d.kind]||"Query berbahaya")+(d.table?" di tabel "+d.table:""),
+    textHTML:esc(d.message||d.reason||"Backend menandai query ini berbahaya.")
+      +(d.table?esc(perkiraanBaris(t,d.table)):""),
+    sql:d.statement||""})),c,t,onYes);
+}
+function refuseReadOnly(writes,c,t){
+  showModal(`<div class="m-head"><span class="danger-ic">${ic("lock")}</span>
+      <div style="flex:1;min-width:0"><h2>Koneksi read-only — query ditolak</h2>${alertCtx(c,t)}</div></div>
+    <div class="m-body">
+      <p style="font-size:12.5px;line-height:1.55;color:var(--muted);margin-bottom:11px">
+        Koneksi ini ditandai read-only, jadi query yang menulis data ditolak dari sisi aplikasi
+        dan tidak ditawarkan untuk diteruskan. Matikan read-only di pengaturan koneksi kalau memang perlu mengubah data.</p>
+      ${writes.map(d=>`<div class="danger-item"><pre class="danger-sql" style="margin-top:0">${esc(d.sql)}</pre></div>`).join("")}
+    </div>
+    <div class="m-foot"><div class="sp"></div>
+      <button class="btn" id="ro-close">Tutup</button></div>`,
+    {cls:"danger",onClose:editorRestore()});
+  $("#ro-close").onclick=closeModal;
+  $("#ro-close").focus();
+}
+
+/* ================= jalankan query & hasil ================= */
+const isNumType=ty=>/int|decimal|float|double|numeric|real|serial|money/i.test(ty||"");
+function selHTML(v){
+  if(v===null||v===undefined)return {h:"NULL",cls:"null"};
+  return {h:esc(v),cls:""};   /* nilai asli apa adanya: angka besar/desimal tidak diformat ulang */
+}
+async function runQuery(){
+  const ta=$("#sql"),t=activeTab(); if(!ta||!t||t.type!=="sql")return;
+  t.sql=ta.value;
+  if(!ta.value.trim())return;
+  hideAC();
+  const c=connById(t.connId);
+  if(!c)return showError("Tidak ada koneksi","Pilih koneksi dulu di toolbar editor.");
+  if(!cs(c.id).connected){
+    const ok=await connectConn(c); if(!ok)return;
+    renderAll();
+    const x=$("#sql"); if(x){x.focus();}
+  }
+  const v=validateSql(t.sql);
+  if(c.readOnly&&v.writes.length)return refuseReadOnly(v.writes,c,t);
+  if(v.dangers.length)return confirmDanger(v.dangers,c,t,()=>executeSql(t,true));
+  return executeSql(t,false);
+}
+async function executeSql(t,confirmedDanger){
+  const c=connById(t.connId);
+  const btn=$("#run-btn");
+  if(btn){btn.disabled=true;btn.innerHTML=ic("refresh")+"Menjalankan…";}
+  const z=$("#result-zone"); if(z)z.innerHTML=`<div class="loading">Menjalankan query di ${esc(c?c.name:"")}…</div>`;
+  try{
+    const resp=await appCall("ExecuteSQL",
+      {connId:t.connId,database:t.db,sql:t.sql,confirmedDanger:!!confirmedDanger});
+    if(resp&&resp.needsConfirmation){
+      /* jaring pengaman backend: alert yang sama, dari dangers backend */
+      t.results=null; t.runError="";
+      if(activeTab()===t)renderResults(t);
+      if(c&&c.readOnly){
+        showError("Koneksi read-only — query ditolak",
+          (resp.dangers||[]).map(d=>d.message||d.statement).join("\n")||"Query tulis ditolak backend.");
+        return;
+      }
+      return confirmDangerBackend(resp.dangers,c,t,()=>executeSql(t,true));
+    }
+    t.results=(resp&&resp.results)||[]; t.runError=""; t.showAll={};
+    /* DDL dari aplikasi -> cache skema database ini diperbarui */
+    const verbs=validateSql(t.sql).statements.map(s=>s.verb);
+    if(verbs.some(v=>["CREATE","DROP","ALTER","TRUNCATE","RENAME"].includes(v)))
+      refreshSchema(t.connId,t.db);
+    appCall("ListHistory").then(h=>{state.history=h||[];}).catch(()=>{});
+  }catch(e){
+    t.results=null; t.runError=errMsg(e);
+  }finally{
+    const b=$("#run-btn"); if(b){b.disabled=false;b.innerHTML=ic("play")+"Jalankan";}
+    if(activeTab()===t&&t.type==="sql")renderResults(t);
+  }
+}
+function gridHasilHTML(cols,rows,awal=0){
+  return `<table class="grid"><thead><tr><th class="rn">#</th>${cols.map(c=>
+    `<th class="${isNumType(c.type)?"num":""}" title="${esc(c.name)} ${esc(c.type||"")}">${esc(c.name)}<span class="ty">${esc(c.type||"")}</span></th>`).join("")}</tr></thead>
+  <tbody>${rows.map((r,ri)=>`<tr><td class="rn">${awal+ri+1}</td>${r.map((v,ci)=>{
+      const f=selHTML(v);
+      return `<td class="${f.cls} ${cols[ci]&&isNumType(cols[ci].type)?"num":""}" title="${v===null?"NULL":esc(v)}">${f.h}</td>`;
+    }).join("")}</tr>`).join("")}</tbody></table>`;
+}
+const BATAS_TAMPIL=1000;
+function renderResults(t){
+  const z=$("#result-zone"); if(!z)return;
+  if(t.runError){
+    z.innerHTML=`<div class="pane-head"><span class="ttl">Hasil</span></div>
+      <div class="err-box"><b>Query gagal.</b>\n${esc(t.runError)}</div>`;
+    return;
+  }
+  if(!t.results){
+    z.innerHTML=`<div class="pane-head"><span class="ttl">Hasil</span>
+      <span class="meta">Tekan Jalankan atau Ctrl+Enter. Banyak statement sekaligus boleh, hasilnya per statement.</span></div>
+      <div class="grid-wrap"><div class="empty">Belum ada query yang dijalankan di tab ini.</div></div>`;
+    return;
+  }
+  if(!t.results.length){
+    z.innerHTML=`<div class="pane-head"><span class="ttl">Hasil</span>
+      <span class="meta">Tidak ada statement yang dijalankan.</span></div>`;
+    return;
+  }
+  z.innerHTML=t.results.map((r,n)=>{
+    const cols=r.columns||[], rows=r.rows||[];
+    const semua=t.showAll[n]||rows.length<=BATAS_TAMPIL;
+    const tampil=semua?rows:rows.slice(0,BATAS_TAMPIL);
+    let meta;
+    if(r.error)meta=`<span class="bad">Gagal</span> · ${fmtN(r.durationMs||0)} ms`;
+    else if(r.isQuery)meta=`<b>${fmtN(rows.length)} baris</b> · ${fmtN(r.durationMs||0)} ms`
+      +(r.truncated?` · <span style="color:var(--amber);font-weight:650">dipotong di 5.000 baris pertama — tambahkan LIMIT/WHERE untuk sisanya</span>`:"");
+    else meta=`<b>${fmtN(r.rowsAffected||0)} baris berubah</b> · ${fmtN(r.durationMs||0)} ms`;
+    return `<div class="result-item" data-result="${n}">
+      <div class="pane-head">
+        <span class="ttl">Hasil${t.results.length>1?" "+(n+1):""}</span>
+        <span class="meta">${meta}</span>
+        <span class="stmt" title="${esc(r.statement||"")}">${esc((r.statement||"").replace(/\s+/g," "))}</span>
+        <div class="sp"></div>
+        ${!r.error&&r.isQuery?`<button class="btn sm ghost" data-export="csv" data-n="${n}">${ic("download")}CSV</button>
+        <button class="btn sm ghost" data-export="json" data-n="${n}">${ic("download")}JSON</button>
+        <button class="btn sm ghost" data-sql-result="${n}" ${rows.length?"":"disabled"} title="${rows.length?"Buat SQL INSERT dari hasil ini":"Tidak ada baris untuk dibuatkan SQL INSERT"}">${ic("code")}SQL</button>`:""}
+      </div>
+      ${r.error?`<div class="err-box" style="margin-top:0">${esc(r.error)}</div>`
+        :r.isQuery?(rows.length
+            ?`<div class="grid-wrap">${gridHasilHTML(cols,tampil)}</div>
+              ${semua?"":`<div class="pane-head"><span class="meta">Menampilkan ${fmtN(BATAS_TAMPIL)} dari ${fmtN(rows.length)} baris supaya aplikasi tetap ringan. Ekspor tetap berisi semuanya.</span>
+                <button class="btn sm" data-showall="${n}">Tampilkan semua</button></div>`}`
+            :`<div class="empty">Query jalan, tidak ada baris yang cocok.</div>`)
+        :""}
+    </div>`;
+  }).join("");
+  $$("#result-zone [data-export]").forEach(b=>b.onclick=()=>{
+    const r=t.results[+b.dataset.n];
+    exportData(b.dataset.export,"hasil-query",(r.columns||[]).map(c=>c.name),r.rows||[]);});
+  $$("#result-zone [data-sql-result]").forEach(b=>b.onclick=()=>{
+    const r=t.results[+b.dataset.sqlResult];
+    mintaTabelTujuan(t,r);});
+  $$("#result-zone [data-showall]").forEach(b=>b.onclick=()=>{
+    t.showAll[+b.dataset.showall]=true; renderResults(t);});
+}
+async function exportData(format,nama,columns,rows){
+  try{
+    const path=await appCall("ExportData",
+      {format,suggestedName:nama+"."+format,columns,rows});
+    if(path)toast("Tersimpan ke "+path);
+  }catch(e){showError("Ekspor gagal",errMsg(e));}
+}
+
+/* ================= riwayat query ================= */
+async function openHistory(t){
+  let items=state.history||[];
+  try{items=await appCall("ListHistory")||[]; state.history=items;}catch(e){/* pakai cache */}
+  const waktu=s=>{
+    const d=new Date(s);
+    return isNaN(d)?String(s||""):d.toLocaleString("id-ID",{day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+  };
+  showModal(`<div class="m-head"><h2>Riwayat query</h2>
+      ${items.length?`<button class="btn sm danger-ghost" id="hist-clear">${ic("trash")}Hapus riwayat</button>`:""}
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub">${items.length?fmtN(items.length)+" query terakhir. Pakai lagi menaruh SQL-nya ke editor, tidak langsung menjalankannya.":"Belum ada query yang tercatat."}</div>
+    <div class="m-body">
+      ${items.map((h,n)=>`<div class="hist-item">
+        <div style="flex:1;min-width:0">
+          <div class="hm">${esc(waktu(h.time))} · ${esc(h.connName||"")}${h.database?" / "+esc(h.database):""}
+            · ${h.ok?'<span class="ok">berhasil</span>':'<span class="bad">gagal</span>'}
+            ${h.error?"· "+esc(h.error):""}</div>
+          <pre>${esc(h.sql||"")}</pre>
+        </div>
+        <button class="btn sm" data-hist="${n}">Pakai lagi</button>
+      </div>`).join("")||`<div class="empty">Riwayat kosong.</div>`}
+    </div>`,{cls:"wide"});
+  $$("[data-hist]").forEach(b=>b.onclick=async ()=>{
+    const h=items[+b.dataset.hist]; closeModal();
+    const a=t&&t.type==="sql"?t:(activeTab()&&activeTab().type==="sql"?activeTab():null);
+    if(a){
+      a.sql=h.sql||""; state.active=a.id; renderAll();
+      const ta=$("#sql"); if(ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length);}
+    }else await newSqlTab(h.connId&&connById(h.connId)?h.connId:undefined,h.database||undefined,h.sql||"");
+  });
+  const cl=$("#hist-clear");
+  if(cl)cl.onclick=async ()=>{
+    closeModal();
+    const ok=await confirmModal({judul:"Hapus semua riwayat query?",bahaya:true,ya:"Ya, hapus",tidak:"Tidak",
+      isi:"Daftar riwayat query di komputer ini akan dikosongkan. Database tidak disentuh."});
+    if(!ok)return;
+    try{await appCall("ClearHistory"); state.history=[]; toast("Riwayat query dihapus");}
+    catch(e){showError("Gagal menghapus riwayat",errMsg(e));}
+  };
+}
+
+/* ================= tab tabel: data + struktur ================= */
+async function loadTableData(t){
+  t.loading=true; t.error="";
+  if(activeTab()===t)renderContent();
+  try{
+    t.data=await appCall("GetTableData",{connId:t.connId,database:t.db,table:t.table,
+      page:t.page,pageSize:t.pageSize,sortColumn:t.sortColumn||"",sortDir:t.sortDir||"",
+      filters:t.filters||[]});
+    t.selected=[];
+    if(t.data&&t.data.page)t.page=t.data.page;
+  }catch(e){t.data=null; t.error=errMsg(e);}
+  finally{t.loading=false; if(activeTab()===t)renderContent();}
+}
+async function loadStructure(t){
+  t.structError="";
+  try{
+    t.struct=await appCall("GetStructure",t.connId,t.db,t.table);
+    state.structs[tkey(t.connId,t.db,t.table)]=t.struct;
+    if(t.struct&&t.struct.kind)t.kind=t.struct.kind;
+  }catch(e){t.structError=errMsg(e);}
+  if(activeTab()===t)renderContent();
+}
+const pkColumns=cols=>(cols||[]).filter(c=>c.pk)
+  .sort((a,b)=>(a.pkPos||0)-(b.pkPos||0));
+function bolehPindah(t){
+  if(pendingCount(t)){
+    toast("Simpan atau batalkan dulu "+pendingCount(t)+" perubahan yang ditampung");
+    return false;
+  }
+  return true;
+}
+function renderTable(t){
+  const c=connById(t.connId), s=c?cs(c.id):null;
+  $("#content").innerHTML=`
+  <div class="toolbar">
+    <span class="ctx"><span class="dot ${s&&s.connected?"on":"off"}"></span>
+      <span class="${c&&c.production?"prod-name":""}" ${c&&c.production?'style="font-weight:650"':""}>${esc(c?c.name:"")}</span>
+      <span class="mono">/ ${esc(t.db)} / ${esc(t.table)}</span></span>
+    ${c&&c.production?'<span class="badge prod">Produksi</span>':""}${c&&c.readOnly?'<span class="badge ro">Read-only</span>':""}
+    <div class="seg" role="tablist">
+      <button data-view="data" class="${t.view==="data"?"act":""}">Data</button>
+      <button data-view="struktur" class="${t.view==="struktur"?"act":""}">Struktur</button>
+    </div>
+    <div class="sp"></div>
+    ${t.view==="data"?`<span class="hint">${c&&c.readOnly?"Koneksi read-only — data tidak bisa diubah"
+        :t.kind==="view"?"View hanya bisa dibaca":"Klik dua kali sel untuk mengubah · perubahan ditampung dulu"}</span>
+    <button class="iconbtn" id="tbl-refresh" title="Muat ulang halaman ini">${ic("refresh")}</button>`:""}
+  </div>
+  <div id="table-zone" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+  <div id="pending"></div>`;
+  $$("#content [data-view]").forEach(b=>b.onclick=()=>{
+    t.view=b.dataset.view; renderContent();
+    if(t.view==="struktur"&&!t.struct&&!t.structError)loadStructure(t);});
+  const rf=$("#tbl-refresh");
+  if(rf)rf.onclick=()=>{if(bolehPindah(t))loadTableData(t);};
+  if(s&&!s.connected){
+    $("#table-zone").innerHTML=`<div class="welcome"><div class="card">
+      <h1>Koneksi terputus</h1>
+      <p><b>${esc(c.name)}</b> sedang tidak terhubung, jadi tabel <span class="mono">${esc(t.table)}</span> belum bisa dibaca.</p>
+      <div class="row"><button class="btn primary" id="tbl-connect">${ic("plug")}Hubungkan lagi</button></div>
+    </div></div>`;
+    $("#tbl-connect").onclick=async ()=>{if(await connectConn(c)){t.data=null;loadTableData(t);}};
+    return;
+  }
+  if(t.view==="data")renderData(t); else renderStruct(t);
+  renderPending(t);
+}
+const OPERATORS=[
+  ["eq","= sama"],["ne","!= tidak sama"],["lt","< lebih kecil"],["gt","> lebih besar"],
+  ["lte","<= maks"],["gte",">= min"],["contains","mengandung"],
+  ["isnull","kosong (NULL)"],["notnull","tidak kosong"]];
+const opLabel=o=>(OPERATORS.find(x=>x[0]===o)||[o,o])[1];
+function filterLabel(f){
+  if(f.operator==="isnull")return f.column+" IS NULL";
+  if(f.operator==="notnull")return f.column+" IS NOT NULL";
+  const tanda={eq:"=",ne:"!=",lt:"<",gt:">",lte:"<=",gte:">=",contains:"mengandung"}[f.operator]||f.operator;
+  return f.column+" "+tanda+" '"+f.value+"'";
+}
+function terapkanFilter(t,filter){
+  if(!bolehPindah(t))return false;
+  t.filters=(t.filters||[]).concat([filter]);
+  t.page=1; t.selected=[]; loadTableData(t); return true;
+}
+function renderData(t){
+  const c=connById(t.connId), z=$("#table-zone"); if(!z)return;
+  if(t.loading&&!t.data){z.innerHTML=`<div class="loading">Memuat data ${esc(t.table)}…</div>`;return;}
+  if(t.error){
+    z.innerHTML=`<div class="err-box"><b>Data gagal dimuat.</b>\n${esc(t.error)}</div>
+      <div class="pane-head"><button class="btn sm" id="data-retry">${ic("refresh")}Coba lagi</button></div>`;
+    $("#data-retry").onclick=()=>loadTableData(t); return;
+  }
+  if(!t.data){z.innerHTML=`<div class="loading">Memuat data…</div>`;return;}
+  t.filters=t.filters||[]; t.inserts=t.inserts||[]; t.deletes=t.deletes||[]; t.selected=t.selected||[];
+  const cols=t.data.columns||[], rows=t.data.rows||[], total=t.data.total||0;
+  const pk=pkColumns(cols);
+  const writable=!!c&&!c.readOnly&&t.kind!=="view";
+  const editable=writable&&pk.length>0;
+  const alasanTulis=c&&c.readOnly?"Koneksi read-only — data tidak bisa diubah"
+    :t.kind==="view"?"View hanya bisa dibaca, ubah data di tabel asalnya":"";
+  const halaman=Math.max(1,Math.ceil(total/t.pageSize));
+  const awal=rows.length?(t.page-1)*t.pageSize:0;
+  if(!t.filterDraft||!cols.some(x=>x.name===t.filterDraft.column))
+    t.filterDraft={column:cols.length?cols[0].name:"",operator:"contains",value:""};
+  const d=t.filterDraft, tanpaNilai=["isnull","notnull"].includes(d.operator);
+  const catatan=c&&c.readOnly
+      ?`<div class="note">${ic("lock")}<span>Koneksi <b>${esc(c.name)}</b> ditandai read-only${c.production?" dan Produksi":""},
+         jadi sel tidak bisa diedit dan semua tulisan ditolak dari sisi aplikasi. Matikan read-only di pengaturan koneksi kalau memang perlu mengubah data.</span></div>`
+    :t.kind==="view"
+      ?`<div class="note">${ic("view")}<span>Ini <b>view</b>, bukan tabel — isinya hasil query, jadi tidak bisa diedit dari grid. Ubah data di tabel asalnya.</span></div>`
+    :!pk.length
+      ?`<div class="note">${ic("warn")}<span>Tabel ini <b>tidak punya primary key</b>, jadi baris lama tidak bisa diedit atau dihapus dari grid:
+         tanpa primary key DBKuy tidak bisa memastikan baris mana yang diubah, dan UPDATE/DELETE-nya bisa kena baris kembar yang lain.
+         Baris baru tetap bisa ditambah; untuk mengubah baris lama pakai tab Query dengan WHERE yang jelas.</span></div>`:"";
+  z.innerHTML=`
+    ${catatan}
+    <div class="pane-head"><span class="ttl" style="font-family:var(--mono)">${esc(t.table)}</span>
+      <span class="meta">${rows.length?`Baris <b>${fmtN(awal+1)}–${fmtN(awal+rows.length)}</b> dari ${fmtN(total)}`:`<b>0 baris</b>`} · per halaman ${t.pageSize}
+        ${t.filters.length?` · ${t.filters.length} filter aktif`:""}
+        ${t.sortColumn?` · urut <span class="mono">${esc(t.sortColumn)}</span> ${t.sortDir==="desc"?"menurun":"menaik"}`:""}</span>
+      <div class="sp"></div>
+      <div class="pager">
+        <button class="btn sm" id="pg-prev" ${t.page<=1?"disabled":""}>Sebelumnya</button>
+        <span class="mono">Halaman ${fmtN(t.page)} / ${fmtN(halaman)}</span>
+        <button class="btn sm" id="pg-next" ${t.page>=halaman?"disabled":""}>Berikutnya</button>
+      </div>
+    </div>
+    <div class="data-bar" id="filter-bar">
+      <span class="lbl">${ic("filter")}Filter</span>
+      <select class="ctx-sel mono" id="filter-col" title="Kolom yang disaring">
+        ${cols.map(x=>`<option value="${esc(x.name)}" ${x.name===d.column?"selected":""}>${esc(x.name)}</option>`).join("")}
+      </select>
+      <select class="ctx-sel" id="filter-op" title="Operator filter">
+        ${OPERATORS.map(([v,l])=>`<option value="${v}" ${v===d.operator?"selected":""}>${esc(l)}</option>`).join("")}
+      </select>
+      <input type="text" id="filter-val" class="mono" value="${esc(d.value)}" ${tanpaNilai?"disabled":""}
+        placeholder="nilai" style="width:170px" autocomplete="off">
+      <button class="btn sm" id="filter-apply">Terapkan</button>
+      ${t.filters.map((f,i)=>`<span class="chip">${esc(filterLabel(f))}
+        <button data-filter-x="${i}" title="Hapus filter ini">${ic("x")}</button></span>`).join("")}
+      ${t.filters.length?`<button class="btn sm ghost" id="filter-clear">Hapus semua filter</button>
+        <span class="hint">Beberapa filter digabung dengan AND</span>`
+        :`<span class="hint">Klik kanan sel untuk menyaring dari nilai sel · klik kanan kepala kolom untuk statistik</span>`}
+    </div>
+    <div class="data-bar" id="data-actions">
+      <button class="btn sm" id="add-row" ${writable?"":"disabled"}
+        title="${esc(alasanTulis||"Tambah baris baru ke tampungan")}">${ic("plus")}Tambah Baris</button>
+      <button class="btn sm" id="del-rows" ${editable&&t.selected.length?"":"disabled"}
+        title="${esc(alasanTulis||(!pk.length?"Tabel tanpa primary key: baris lama tidak bisa dihapus dari grid":"Centang baris dulu, lalu tandai untuk dihapus"))}">${ic("trash")}Tandai Hapus${t.selected.length?" ("+t.selected.length+")":""}</button>
+      <button class="btn sm" id="tbl-insert-sql" ${t.selected.length?"":"disabled"}
+        title="Buat SQL INSERT dari baris yang dicentang">${ic("code")}Buat SQL INSERT</button>
+      <button class="btn sm" id="tbl-import" ${writable?"":"disabled"}
+        title="${esc(alasanTulis||"Impor CSV ke tabel ini (maks 20 MB / 100.000 baris)")}">${ic("upload")}Impor CSV</button>
+      <div class="sp"></div>
+      <span class="lbl">Ekspor tabel${t.filters.length?" terfilter":""} (maks 50.000 baris)</span>
+      <button class="btn sm ghost" id="tbl-csv" title="Ekspor semua baris yang cocok filter, bukan hanya halaman ini">${ic("download")}CSV</button>
+      <button class="btn sm ghost" id="tbl-json" title="Ekspor semua baris yang cocok filter, bukan hanya halaman ini">${ic("download")}JSON</button>
+      <button class="btn sm ghost" id="tbl-sql" title="Ekspor INSERT semua baris yang cocok filter">${ic("download")}SQL</button>
+    </div>
+    <div class="grid-wrap" id="data-grid">${rows.length||t.inserts.length?gridDataHTML(t,cols,rows,editable,awal,writable)
+      :`<div class="empty">${t.filters.length?"Tidak ada baris yang cocok dengan filter aktif.":"Tabel ini masih kosong."}</div>`}</div>`;
+  const pindah=p=>{if(!bolehPindah(t))return; t.page=Math.min(halaman,Math.max(1,p)); loadTableData(t);};
+  $("#pg-prev").onclick=()=>pindah(t.page-1);
+  $("#pg-next").onclick=()=>pindah(t.page+1);
+  /* --- filter --- */
+  $("#filter-col").onchange=e=>{d.column=e.target.value;};
+  $("#filter-op").onchange=e=>{
+    d.operator=e.target.value;
+    $("#filter-val").disabled=["isnull","notnull"].includes(d.operator);};
+  $("#filter-val").oninput=e=>{d.value=e.target.value;};
+  const apply=()=>{
+    if(!d.column)return;
+    terapkanFilter(t,{column:d.column,operator:d.operator,
+      value:["isnull","notnull"].includes(d.operator)?"":d.value});};
+  $("#filter-apply").onclick=apply;
+  $("#filter-val").onkeydown=e=>{if(e.key==="Enter")apply();};
+  $$("#filter-bar [data-filter-x]").forEach(b=>b.onclick=()=>{
+    if(!bolehPindah(t))return;
+    t.filters.splice(+b.dataset.filterX,1); t.page=1; loadTableData(t);});
+  const fc=$("#filter-clear");
+  if(fc)fc.onclick=()=>{if(!bolehPindah(t))return; t.filters=[]; t.page=1; loadTableData(t);};
+  /* --- aksi baris / ekspor / impor --- */
+  $("#add-row").onclick=()=>{
+    t.inserts.push({id:"ins"+Date.now()+"-"+(++tabSeq),values:{}});
+    renderData(t); renderPending(t); renderTabs();};
+  $("#del-rows").onclick=()=>{
+    for(const ri of t.selected){
+      if(t.deletes.some(x=>x.ri===ri))continue;
+      const pkv={};
+      pk.forEach(p=>{pkv[p.name]=rows[ri][cols.findIndex(x=>x.name===p.name)];});
+      t.deletes.push({ri,pk:pkv});
+      t.pending=t.pending.filter(x=>x.ri!==ri);   /* edit baris yang dihapus tidak ikut dikirim */
+    }
+    t.selected=[]; renderData(t); renderPending(t); renderTabs();};
+  $("#tbl-insert-sql").onclick=()=>showInsertSQL({connId:t.connId,table:t.table,
+    columns:cols.map(x=>x.name),columnTypes:cols.map(x=>x.type||""),
+    rows:t.selected.slice().sort((a,b)=>a-b).map(ri=>rows[ri])});
+  $("#tbl-import").onclick=()=>{if(bolehPindah(t))mulaiImporCSV(t);};
+  $("#tbl-csv").onclick=()=>exportTable(t,"csv");
+  $("#tbl-json").onclick=()=>exportTable(t,"json");
+  $("#tbl-sql").onclick=()=>exportTable(t,"sql");
+  /* --- grid --- */
+  $$("#data-grid th[data-sort]").forEach(th=>{
+    th.onclick=()=>{
+      if(!bolehPindah(t))return;
+      const col=th.dataset.sort;
+      if(t.sortColumn===col)t.sortDir=t.sortDir==="asc"?"desc":"asc";
+      else{t.sortColumn=col;t.sortDir="asc";}
+      t.page=1; loadTableData(t);};
+    th.oncontextmenu=e=>{
+      e.preventDefault(); e.stopPropagation();
+      const col=th.dataset.sort;
+      bukaMenuKonteks(e.clientX,e.clientY,[
+        {label:"Statistik kolom "+col,ikon:"chart",aksi:()=>showColumnStats(t,col)},
+        {label:"Saring kolom ini",ikon:"filter",aksi:()=>{
+          t.filterDraft={column:col,operator:"contains",value:""};
+          renderData(t); const v=$("#filter-val"); if(v)v.focus();}},
+      ]);};
+  });
+  const semua=$("#sel-all");
+  if(semua)semua.onchange=()=>{
+    t.selected=semua.checked?rows.map((_,i)=>i):[]; renderData(t);};
+  $$("#data-grid [data-sel]").forEach(cb=>cb.onchange=()=>{
+    const ri=+cb.dataset.sel;
+    t.selected=cb.checked?[...new Set(t.selected.concat(ri))]:t.selected.filter(x=>x!==ri);
+    renderData(t);});
+  $$("#data-grid [data-ins-x]").forEach(b=>b.onclick=()=>{
+    t.inserts=t.inserts.filter(x=>x.id!==b.dataset.insX);
+    renderData(t); renderPending(t); renderTabs();});
+  $$("#data-grid [data-undo-del]").forEach(b=>b.onclick=()=>{
+    t.deletes=t.deletes.filter(x=>x.ri!==+b.dataset.undoDel);
+    renderData(t); renderPending(t); renderTabs();});
+  if(editable)$$("#data-grid td.editable").forEach(td=>td.ondblclick=()=>editCell(t,td));
+  if(writable)$$("#data-grid td[data-ins]").forEach(td=>td.ondblclick=()=>editInsertCell(t,td));
+  $$("#data-grid td[data-r]").forEach(td=>td.oncontextmenu=e=>{
+    e.preventDefault(); e.stopPropagation();
+    const ri=+td.dataset.r, col=cols[+td.dataset.c], nilai=rows[ri][+td.dataset.c];
+    const sudahHapus=t.deletes.some(x=>x.ri===ri);
+    bukaMenuKonteks(e.clientX,e.clientY,[
+      {label:"Saring dari sel ini",ikon:"filter",aksi:()=>terapkanFilter(t,
+        nilai===null||nilai===undefined
+          ?{column:col.name,operator:"isnull",value:""}
+          :{column:col.name,operator:"eq",value:String(nilai)})},
+      {label:"Statistik kolom "+col.name,ikon:"chart",aksi:()=>showColumnStats(t,col.name)},
+      {sep:true},
+      sudahHapus
+        ?{label:"Urungkan tanda hapus baris ini",ikon:"refresh",aksi:()=>{
+            t.deletes=t.deletes.filter(x=>x.ri!==ri);
+            renderData(t); renderPending(t); renderTabs();}}
+        :{label:"Tandai baris ini untuk dihapus",ikon:"trash",nonaktif:!editable,
+          aksi:()=>{t.selected=[ri]; renderData(t); $("#del-rows").click();}},
+    ]);});
+}
+function gridDataHTML(t,cols,rows,editable,awal,writable){
+  const barisBaru=(t.inserts||[]).map(ins=>`<tr class="row-new">
+      <td class="selc"><button class="row-x" data-ins-x="${esc(ins.id)}" title="Buang baris baru ini">${ic("x")}</button></td>
+      <td class="rn" title="Baris baru, belum disimpan">baru</td>
+      ${cols.map((col,ci)=>{
+        const disentuh=col.name in ins.values;
+        if(!disentuh)return `<td class="dflt" data-ins="${esc(ins.id)}" data-c="${ci}"
+          title="Belum diisi = default database${col.extra?" ("+esc(col.extra)+")":""}${col.default!==null&&col.default!==undefined?" · default "+esc(col.default):""}. Klik dua kali untuk mengisi.">(default)</td>`;
+        const f=selHTML(ins.values[col.name]);
+        return `<td class="${f.cls} ${isNumType(col.type)?"num":""}" data-ins="${esc(ins.id)}" data-c="${ci}"
+          title="Klik dua kali untuk mengubah">${ins.values[col.name]===""?"''":f.h}</td>`;
+      }).join("")}</tr>`).join("");
+  return `<table class="grid"><thead><tr>
+    <th class="selc"><input type="checkbox" id="sel-all" title="Centang semua baris halaman ini"
+      ${rows.length&&t.selected.length>=rows.length?"checked":""}></th>
+    <th class="rn">#</th>${cols.map(c=>
+    `<th class="${isNumType(c.type)?"num":""}" data-sort="${esc(c.name)}"
+       title="${esc(c.name)} ${esc(c.type||"")} — klik untuk mengurutkan, klik kanan untuk statistik">${c.pk?ic("key","key")+" ":""}${esc(c.name)}${
+       t.sortColumn===c.name?ic(t.sortDir==="desc"?"down":"up","sort-ic"):""}<span class="ty">${esc(c.type||"")}${c.pk?" · PK":""}</span></th>`).join("")}</tr></thead>
+  <tbody>${barisBaru}${rows.map((r,ri)=>{
+      const dihapus=(t.deletes||[]).some(x=>x.ri===ri);
+      return `<tr class="${dihapus?"row-del":t.selected.includes(ri)?"row-picked":""}">
+      <td class="selc"><input type="checkbox" data-sel="${ri}" ${t.selected.includes(ri)?"checked":""}
+        title="Pilih baris ini"></td>
+      <td class="rn">${awal+ri+1}${dihapus?` <button class="row-x" data-undo-del="${ri}" title="Urungkan tanda hapus">${ic("refresh")}</button>`:""}</td>
+      ${r.map((v,ci)=>{
+        const p=t.pending.find(x=>x.ri===ri&&x.column===cols[ci].name);
+        const shown=p?p.value:v, f=selHTML(shown);
+        return `<td class="${f.cls} ${isNumType(cols[ci].type)?"num":""} ${p?"changed":""} ${editable&&!dihapus?"editable":""}"
+          data-r="${ri}" data-c="${ci}" title="${dihapus?"Ditandai untuk dihapus":editable?"Klik dua kali untuk mengubah · klik kanan untuk menu sel":(shown===null?"NULL":esc(shown))}">${f.h}</td>`;
+      }).join("")}</tr>`;}).join("")}</tbody></table>`;
+}
+function editInsertCell(t,td){
+  const cols=t.data.columns, col=cols[+td.dataset.c];
+  const ins=t.inserts.find(x=>x.id===td.dataset.ins); if(!ins)return;
+  const disentuh=col.name in ins.values, cur=disentuh?ins.values[col.name]:null;
+  td.innerHTML=`<span class="cell-editor">
+      <input class="cell-edit" value="${esc(cur===null?"":cur)}"
+        placeholder="${disentuh?"NULL":"(default)"}">
+      ${col.nullable?`<button class="null-btn" type="button" data-a="null" title="Kirim NULL secara eksplisit">NULL</button>`:""}
+      <button class="null-btn" type="button" data-a="default" title="Jangan kirim kolom ini — pakai default database">default</button>
+    </span>`;
+  const inp=td.querySelector("input"); inp.focus(); inp.select();
+  let done=false;
+  const selesai=()=>{if(done)return; done=true; renderData(t); renderPending(t); renderTabs();};
+  /* Enter dengan teks kosong = teks kosong '' (bukan default, bukan NULL) */
+  const commit=()=>{if(done)return; ins.values[col.name]=inp.value; selesai();};
+  inp.onkeydown=e=>{
+    if(e.key==="Enter")commit();
+    if(e.key==="Escape"){done=true;renderData(t);}};
+  inp.onblur=commit;
+  td.querySelectorAll("[data-a]").forEach(b=>b.onmousedown=e=>{
+    e.preventDefault();
+    if(b.dataset.a==="null")ins.values[col.name]=null; else delete ins.values[col.name];
+    selesai();});
+}
+function editCell(t,td){
+  const cols=t.data.columns, ri=+td.dataset.r, ci=+td.dataset.c, col=cols[ci];
+  if(col.pk)return toast("Primary key tidak diubah dari grid — pakai tab Query kalau memang perlu");
+  const lama=t.pending.find(x=>x.ri===ri&&x.column===col.name);
+  const cur=lama?lama.value:t.data.rows[ri][ci];
+  td.innerHTML=`<span class="cell-editor">
+      <input class="cell-edit" value="${esc(cur===null?"":cur)}" placeholder="${cur===null?"NULL":""}">
+      ${col.nullable?`<button class="null-btn" type="button" title="Set sel ini jadi NULL">NULL</button>`:""}
+    </span>`;
+  const inp=td.querySelector("input"); inp.focus(); inp.select();
+  let done=false;
+  const commit=nilai=>{
+    if(done)return; done=true;
+    t.pending=t.pending.filter(x=>!(x.ri===ri&&x.column===col.name));
+    if(nilai!==t.data.rows[ri][ci]){
+      const pk={};
+      pkColumns(cols).forEach(p=>{
+        const i=cols.findIndex(x=>x.name===p.name);
+        pk[p.name]=t.data.rows[ri][i];
+      });
+      t.pending.push({ri,column:col.name,value:nilai,pk});
+    }
+    renderData(t); renderPending(t); renderTabs();};
+  /* kosong = teks kosong; NULL hanya lewat tombol NULL, jadi tidak ambigu */
+  inp.onkeydown=e=>{
+    if(e.key==="Enter")commit(inp.value);
+    if(e.key==="Escape"){done=true;renderData(t);}};
+  inp.onblur=()=>commit(inp.value);
+  const nb=td.querySelector(".null-btn");
+  if(nb)nb.onmousedown=e=>{e.preventDefault();commit(null);};
+}
+const kutipIdent=(c,nama)=>c&&c.type==="sqlite"
+  ?'"'+String(nama).replace(/"/g,'""')+'"'
+  :"`"+String(nama).replace(/`/g,"``")+"`";
+function sqlLit(v,col){
+  if(v===null||v===undefined)return "NULL";
+  if(col&&isNumType(col.type)&&/^-?\d+(\.\d+)?$/.test(String(v).trim()))return String(v).trim();
+  return "'"+String(v).replace(/'/g,"''")+"'";
+}
+function pendingSQL(t){
+  const c=connById(t.connId), cols=t.data.columns, byRow={}, baris=[];
+  for(const p of t.pending)(byRow[p.ri]=byRow[p.ri]||[]).push(p);
+  for(const ps of Object.values(byRow)){
+    const where=Object.entries(ps[0].pk).map(([k,v])=>
+      `${kutipIdent(c,k)} = ${sqlLit(v,cols.find(x=>x.name===k))}`).join(" AND ");
+    baris.push(`UPDATE ${kutipIdent(c,t.table)} SET ${ps.map(p=>
+      `${kutipIdent(c,p.column)} = ${sqlLit(p.value,cols.find(x=>x.name===p.column))}`).join(", ")} WHERE ${where};`);
+  }
+  for(const ins of t.inserts||[]){
+    const disentuh=cols.filter(x=>x.name in ins.values);
+    baris.push(!disentuh.length
+      ?(c&&c.type==="sqlite"
+          ?`INSERT INTO ${kutipIdent(c,t.table)} DEFAULT VALUES;`
+          :`INSERT INTO ${kutipIdent(c,t.table)} () VALUES ();`)
+      :`INSERT INTO ${kutipIdent(c,t.table)} (${disentuh.map(x=>kutipIdent(c,x.name)).join(", ")}) VALUES (${disentuh.map(x=>sqlLit(ins.values[x.name],x)).join(", ")});`);
+  }
+  for(const del of t.deletes||[]){
+    const where=Object.entries(del.pk).map(([k,v])=>
+      `${kutipIdent(c,k)} = ${sqlLit(v,cols.find(x=>x.name===k))}`).join(" AND ");
+    baris.push(`DELETE FROM ${kutipIdent(c,t.table)} WHERE ${where};`);
+  }
+  return baris.join("\n");
+}
+function renderPending(t){
+  const z=$("#pending"); if(!z)return;
+  if(!pendingCount(t)||!t.data){z.style.display="none";z.innerHTML="";return;}
+  z.style.display="block";
+  const rincian=[
+    t.pending.length?t.pending.length+" sel diubah":"",
+    (t.inserts||[]).length?t.inserts.length+" baris baru":"",
+    (t.deletes||[]).length?t.deletes.length+" baris dihapus":""].filter(Boolean).join(" · ");
+  z.innerHTML=`<div class="p-head">
+      <span class="ttl">${ic("warn")}${pendingCount(t)} perubahan belum disimpan</span>
+      <span class="hint">${esc(rincian)} — belum ditulis ke database, periksa SQL-nya dulu (satu transaksi, nilai dikirim sebagai parameter)${(t.inserts||[]).length?" · sel (default) tidak dikirim, NULL hanya yang dipilih eksplisit":""}</span>
+      <div class="sp" style="flex:1"></div>
+      <button class="btn sm" id="pend-cancel">Batalkan</button>
+      <button class="btn sm primary" id="pend-save">${ic("save")}Simpan ke database</button>
+    </div><pre>${highlight(pendingSQL(t))}</pre>`;
+  $("#pend-cancel").onclick=()=>{
+    t.pending=[]; t.inserts=[]; t.deletes=[];
+    renderData(t); renderPending(t); renderTabs(); toast("Perubahan dibatalkan");};
+  $("#pend-save").onclick=async ()=>{
+    const b=$("#pend-save"); b.disabled=true; b.innerHTML=ic("refresh")+"Menyimpan…";
+    try{
+      const n=await appCall("SaveEdits",{connId:t.connId,database:t.db,table:t.table,
+        changes:t.pending.map(p=>({pk:p.pk,column:p.column,value:p.value})),
+        inserts:(t.inserts||[]).map(x=>({...x.values})),
+        deletes:(t.deletes||[]).map(x=>({...x.pk}))});
+      const jumlah=pendingCount(t);
+      t.pending=[]; t.inserts=[]; t.deletes=[];
+      renderTabs(); await loadTableData(t);
+      toast(`${jumlah} perubahan tersimpan · ${fmtN(n||0)} baris berubah`);
+    }catch(e){
+      b.disabled=false; b.innerHTML=ic("save")+"Simpan ke database";
+      showError("Perubahan gagal disimpan — tampungan masih utuh",errMsg(e));
+    }};
+}
+function renderStruct(t){
+  const z=$("#table-zone"); if(!z)return;
+  if(t.structError){
+    z.innerHTML=`<div class="err-box"><b>Struktur gagal dimuat.</b>\n${esc(t.structError)}</div>
+      <div class="pane-head"><button class="btn sm" id="st-retry">${ic("refresh")}Coba lagi</button></div>`;
+    $("#st-retry").onclick=()=>loadStructure(t); return;
+  }
+  if(!t.struct){z.innerHTML=`<div class="loading">Memuat struktur ${esc(t.table)}…</div>`;return;}
+  const s=t.struct, fks=s.foreignKeys||[], idx=s.indexes||[];
+  const fkDari=nama=>fks.find(f=>f.column===nama);
+  z.innerHTML=`<div class="struct">
+    <h3>Kolom</h3>
+    <table class="grid"><thead><tr><th>Kolom</th><th>Tipe</th><th>Null</th><th>Default</th><th>Keterangan</th></tr></thead>
+    <tbody>${(s.columns||[]).map(x=>{
+      const fk=fkDari(x.name);
+      return `<tr><td>${x.pk?ic("key","key")+" ":""}<b>${esc(x.name)}</b></td><td>${esc(x.type||"")}</td>
+      <td>${x.nullable?"Ya":"Tidak"}</td><td>${esc(x.default===null||x.default===undefined?"—":x.default)}</td>
+      <td>${esc([x.pk?"Primary key"+(x.pkPos?" #"+x.pkPos:""):"",x.extra||"",
+        fk?`Foreign key → ${fk.refTable}.${fk.refColumn}`:""].filter(Boolean).join(" · ")||"—")}</td></tr>`;}).join("")}
+    </tbody></table>
+    <h3>Index</h3>
+    ${idx.length?`<table class="grid"><thead><tr><th>Nama</th><th>Kolom</th><th>Unik</th></tr></thead>
+      <tbody>${idx.map(i=>`<tr><td>${esc(i.name)}</td><td>${esc((i.columns||[]).join(", "))}</td>
+        <td>${i.unique?"Ya":"Tidak"}</td></tr>`).join("")}</tbody></table>`
+      :`<div class="hint">Tidak ada index.</div>`}
+    <h3>Foreign key</h3>
+    ${fks.length?`<table class="grid"><thead><tr><th>Nama</th><th>Kolom</th><th>Mengacu ke</th></tr></thead>
+      <tbody>${fks.map(f=>`<tr><td>${esc(f.name||"—")}</td><td>${esc(f.column)}</td>
+        <td>${esc(f.refTable)}.${esc(f.refColumn)}</td></tr>`).join("")}</tbody></table>`
+      :`<div class="hint">Tidak ada foreign key.</div>`}
+    <h3 style="display:flex;align-items:center;gap:10px">DDL
+      <button class="btn sm ghost" id="copy-ddl" style="text-transform:none;letter-spacing:0">${ic("copy")}Salin</button></h3>
+    <pre class="ddl" id="ddl-text">${highlight(s.ddl||"(DDL tidak tersedia)")}</pre>
+  </div>`;
+  $("#copy-ddl").onclick=async ()=>{
+    try{await navigator.clipboard.writeText(s.ddl||""); toast("DDL disalin");}
+    catch(e){
+      const ta=document.createElement("textarea");
+      ta.value=s.ddl||""; document.body.appendChild(ta); ta.select();
+      let ok=false; try{ok=document.execCommand("copy");}catch(_){}
+      ta.remove(); toast(ok?"DDL disalin":"DDL siap disalin manual dari kotak di bawah");
+    }};
+}
+
+/* ================= dialog koneksi ================= */
+function openConnectionDialog(existing,preset){
+  let jenis=existing?existing.type:(preset||"mysql");
+  const nilaiAwal={};   /* supaya isian tidak hilang saat pindah kartu jenis */
+  showModal(`
+  <div class="m-head"><h2>${existing?"Edit Koneksi":"Koneksi Baru"}</h2>
+    <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+  <div class="m-sub">${existing?"Jenis database tidak diganti di sini — buat koneksi baru kalau jenisnya berubah."
+    :"MySQL/MariaDB dan SQLite dulu. PostgreSQL menyusul."}</div>
+  <div class="m-body">
+    <div class="types">
+      <button class="type-card" data-type="mysql" ${existing?"disabled":""}><span class="big">${ic("db","my-ic")}</span>
+        <span><b>MySQL / MariaDB</b><span>Server lokal atau jaringan</span></span></button>
+      <button class="type-card" data-type="sqlite" ${existing?"disabled":""}><span class="big">${ic("file","sq-ic")}</span>
+        <span><b>SQLite</b><span>Satu file .db di komputer ini</span></span></button>
+    </div>
+    <div id="conn-form"></div>
+    <div class="checks">
+      <label><input type="checkbox" id="f-ro" ${existing&&existing.readOnly?"checked":""}> Read-only</label>
+      <label><input type="checkbox" id="f-prod" ${existing&&existing.production?"checked":""}> Tandai Produksi <span class="badge prod">Merah</span></label>
+    </div>
+    <div id="test-result"></div>
+  </div>
+  <div class="m-foot">
+    <button class="btn" id="test-btn">${ic("plug")}Tes Koneksi</button>
+    <div class="sp"></div>
+    <button class="btn" data-close-modal>Batal</button>
+    <button class="btn primary" id="save-conn">${ic("save")}Simpan Koneksi</button>
+  </div>`);
+
+  const ambil=()=>{
+    $$("#conn-form input").forEach(i=>nilaiAwal[i.id]=i.type==="checkbox"?i.checked:i.value);
+  };
+  const v=(id,bawaan="")=>nilaiAwal[id]!==undefined?nilaiAwal[id]:bawaan;
+  function gambarForm(){
+    $$(".type-card").forEach(x=>x.classList.toggle("sel",x.dataset.type===jenis));
+    const e=existing||{};
+    $("#conn-form").innerHTML=jenis==="mysql"?`
+      <div class="field"><label>Nama koneksi</label>
+        <input id="f-name" value="${esc(v("f-name",e.name||""))}" placeholder="mis. POS Kaskuy — Lokal"></div>
+      <div class="frow">
+        <div class="field"><label>Host</label><input id="f-host" class="mono" value="${esc(v("f-host",e.host||"localhost"))}"></div>
+        <div class="field"><label>Port</label><input id="f-port" class="mono" value="${esc(v("f-port",e.port||3306))}"></div>
+      </div>
+      <div class="frow">
+        <div class="field"><label>Pengguna</label><input id="f-user" class="mono" value="${esc(v("f-user",e.user||"root"))}" autocomplete="off"></div>
+        <div class="field"><label>Password</label>
+          <input id="f-pass" type="password" autocomplete="new-password"
+            placeholder="${e.passwordSaved?"Kosongkan untuk mempertahankan yang tersimpan":"Disimpan di Credential Manager"}"></div>
+      </div>
+      <div class="field"><label>Database bawaan</label>
+        <input id="f-db" class="mono" value="${esc(v("f-db",e.database||""))}" placeholder="Boleh kosong — dipilihkan database pertama">
+      </div>
+      <div class="checks" style="padding-top:0">
+        <label><input type="checkbox" id="f-ssl" ${v("f-ssl",!!e.ssl)?"checked":""}> Pakai SSL / TLS</label>
+      </div>`:`
+      <div class="field"><label>Nama koneksi</label>
+        <input id="f-name" value="${esc(v("f-name",e.name||""))}" placeholder="mis. catatan.db"></div>
+      <div class="field"><label>File database</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <input id="f-file" class="mono" value="${esc(v("f-file",e.file||""))}" style="flex:1;min-width:200px"
+            placeholder="C:\\Users\\Pengguna\\Dokumen\\coba.db">
+          <button class="btn" id="pick-file">${ic("folder")}Pilih file…</button>
+          <button class="btn" id="create-file">${ic("plus")}Buat baru…</button>
+        </div>
+        <div class="sub">Pilih file untuk database yang sudah ada, Buat baru untuk file .db kosong.
+          Mode read-only membuka file tanpa mengubahnya, aman untuk memeriksa database aplikasi lain.</div>
+      </div>`;
+    const pilih=async buat=>{
+      try{
+        const path=await appCall("ChooseSQLiteFile",!!buat);
+        if(!path)return;
+        $("#f-file").value=path;
+        if(!$("#f-name").value.trim())
+          $("#f-name").value=String(path).split(/[\\/]/).pop();
+      }catch(err){hasilTes(false,errMsg(err));}
+    };
+    const pf=$("#pick-file"), cf=$("#create-file");
+    if(pf)pf.onclick=()=>pilih(false);
+    if(cf)cf.onclick=()=>pilih(true);
+  }
+  function hasilTes(ok,pesan){
+    const r=$("#test-result"); if(!r)return;
+    r.style.display="flex"; r.className=ok?"":"err"; r.id="test-result";
+    r.innerHTML=ic(ok?"check":"warn")+`<span>${esc(pesan)}</span>`;
+  }
+  function bacaInput(){
+    ambil();
+    const nama=String(nilaiAwal["f-name"]||"").trim();
+    if(jenis==="mysql"){
+      const host=String(nilaiAwal["f-host"]||"").trim();
+      if(!host)throw new Error("Host belum diisi.");
+      const port=parseInt(nilaiAwal["f-port"],10);
+      if(!port||port<1||port>65535)throw new Error("Port harus angka 1–65535, biasanya 3306.");
+      return {id:existing?existing.id:"",name:nama||host+":"+port,type:"mysql",
+        host,port,user:String(nilaiAwal["f-user"]||"").trim(),
+        database:String(nilaiAwal["f-db"]||"").trim(),ssl:!!nilaiAwal["f-ssl"],file:"",
+        readOnly:$("#f-ro").checked,production:$("#f-prod").checked,
+        passwordSaved:!!(existing&&existing.passwordSaved),
+        password:($("#f-pass")?$("#f-pass").value:"")};
+    }
+    const file=String(nilaiAwal["f-file"]||"").trim();
+    if(!file)throw new Error("File SQLite belum dipilih. Tekan Pilih file atau Buat baru.");
+    return {id:existing?existing.id:"",name:nama||file.split(/[\\/]/).pop(),type:"sqlite",
+      host:"",port:0,user:"",database:"",ssl:false,file,
+      readOnly:$("#f-ro").checked,production:$("#f-prod").checked,
+      passwordSaved:false,password:""};
+  }
+  $$(".type-card").forEach(b=>b.onclick=()=>{
+    if(existing)return;
+    ambil(); jenis=b.dataset.type;
+    $("#test-result").style.display="none"; gambarForm();});
+  gambarForm();
+  $("#test-btn").onclick=async ()=>{
+    const b=$("#test-btn");
+    let input; try{input=bacaInput();}catch(e){return hasilTes(false,errMsg(e));}
+    b.disabled=true; b.innerHTML=ic("refresh")+"Menghubungi…";
+    try{hasilTes(true,await appCall("TestConnection",input));}
+    catch(e){hasilTes(false,errMsg(e));}
+    finally{b.disabled=false; b.innerHTML=ic("plug")+"Tes Koneksi";}
+  };
+  $("#save-conn").onclick=async ()=>{
+    let input; try{input=bacaInput();}catch(e){return hasilTes(false,errMsg(e));}
+    const b=$("#save-conn"); b.disabled=true;
+    let tersimpan;
+    try{tersimpan=await appCall("SaveConnection",input);}
+    catch(e){b.disabled=false; return hasilTes(false,errMsg(e));}
+    const i=state.connections.findIndex(x=>x.id===tersimpan.id);
+    if(i>=0)state.connections[i]=tersimpan; else state.connections.push(tersimpan);
+    cs(tersimpan.id).open=true;
+    closeModal();
+    if(existing){
+      /* pengaturan berubah: putus dulu supaya tidak ada sesi lama yang menyesatkan */
+      if(cs(tersimpan.id).connected){
+        try{await appCall("Disconnect",tersimpan.id);}catch(e){}
+        cs(tersimpan.id).connected=false; dropSchemaCache(tersimpan.id);
+        state.tabs.forEach(t=>{if(t.connId===tersimpan.id&&t.type==="table"){t.data=null;t.struct=null;t.pending=[];t.inserts=[];t.deletes=[];t.selected=[];}});
+      }
+      renderAll(); toast("Koneksi "+tersimpan.name+" disimpan — hubungkan lagi untuk memakai pengaturan baru");
+    }else{
+      renderAll(); toast("Koneksi "+tersimpan.name+" disimpan");
+      await doConnect(tersimpan,input.password||"");
+    }
+  };
+  const n=$("#f-name"); if(n)n.focus();
+}
+
+/* ================= v0.2: menu konteks, INSERT, ekspor tabel, statistik ================= */
+function tutupMenuKonteks(){
+  const m=$("#ctx-menu"); if(m){m.style.display="none"; m.innerHTML="";}
+}
+function bukaMenuKonteks(x,y,items){
+  tutupMenuTab();
+  const m=$("#ctx-menu");
+  m.innerHTML=items.map((it,i)=>it.sep?`<div class="sep"></div>`
+    :`<button role="menuitem" data-ctx="${i}"${it.nonaktif?" disabled":""}>${it.ikon?ic(it.ikon):""}${esc(it.label)}</button>`).join("");
+  m.style.display="block"; m.style.left="0px"; m.style.top="0px";
+  const w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(x,window.innerWidth-w-8))+"px";
+  m.style.top=Math.max(8,Math.min(y,window.innerHeight-h-8))+"px";
+  $$("[data-ctx]",m).forEach(b=>b.onclick=()=>{
+    const it=items[+b.dataset.ctx]; tutupMenuKonteks(); if(it&&it.aksi)it.aksi();});
+}
+async function salinTeks(teks,pesan){
+  try{await navigator.clipboard.writeText(teks); toast(pesan);}
+  catch(e){
+    const ta=document.createElement("textarea");
+    ta.value=teks; document.body.appendChild(ta); ta.select();
+    let ok=false; try{ok=document.execCommand("copy");}catch(_){}
+    ta.remove(); toast(ok?pesan:"Teks siap disalin manual dari kotak di layar");
+  }
+}
+async function showInsertSQL(req){
+  let sql;
+  try{
+    sql=await appCall("BuildInsertSQL",{format:"sql",
+      suggestedName:(req.table||"data")+".sql",connId:req.connId||"",
+      table:req.table,columns:req.columns,columnTypes:req.columnTypes||[],rows:req.rows});
+  }catch(e){return showError("SQL INSERT gagal dibuat",errMsg(e));}
+  showModal(`<div class="m-head"><h2>SQL INSERT — ${esc(req.table)}</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub">${fmtN(req.rows.length)} baris. Dibuat backend sesuai dialek koneksi; belum dijalankan di mana pun.</div>
+    <div class="m-body"><pre class="code-box" id="insert-sql-text">${highlight(sql||"")}</pre></div>
+    <div class="m-foot"><div class="sp"></div>
+      <button class="btn" data-close-modal>Tutup</button>
+      <button class="btn" id="insert-sql-export">${ic("download")}Ekspor .sql</button>
+      <button class="btn primary" id="insert-sql-copy">${ic("copy")}Salin</button></div>`,{cls:"wide"});
+  $("#insert-sql-copy").onclick=()=>salinTeks(sql||"","SQL INSERT disalin");
+  $("#insert-sql-export").onclick=async ()=>{
+    try{
+      const path=await appCall("ExportData",{format:"sql",
+        suggestedName:(req.table||"data")+".sql",connId:req.connId||"",table:req.table,
+        columns:req.columns,columnTypes:req.columnTypes||[],rows:req.rows});
+      if(path)toast("Tersimpan ke "+path);
+    }catch(e){showError("Ekspor SQL gagal",errMsg(e));}};
+}
+async function exportTable(t,format){
+  try{
+    const path=await appCall("ExportTable",{connId:t.connId,database:t.db,table:t.table,
+      format,filters:t.filters||[],sortColumn:t.sortColumn||"",sortDir:t.sortDir||""});
+    if(path)toast("Tersimpan ke "+path);
+  }catch(e){showError("Ekspor tabel gagal",errMsg(e));}
+}
+async function showColumnStats(t,column){
+  showModal(`<div class="m-head"><h2>Statistik kolom ${esc(column)}</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-body"><div class="loading">Menghitung di server…</div></div>`);
+  let st;
+  try{
+    st=await appCall("GetColumnStats",{connId:t.connId,database:t.db,table:t.table,
+      column,filters:t.filters||[]});
+  }catch(e){return showError("Statistik kolom gagal dihitung",errMsg(e));}
+  const kartu=(label,nilai)=>`<div class="st"><span>${esc(label)}</span><b>${nilai===null||nilai===undefined?"—":esc(nilai)}</b></div>`;
+  showModal(`<div class="m-head"><h2>Statistik kolom ${esc(st.column||column)}</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub"><span class="mono">${esc(t.table)}</span> · tipe <span class="mono">${esc(st.type||"")}</span>
+      · dihitung di server dengan filter aktif${t.filters&&t.filters.length?" ("+t.filters.map(filterLabel).map(esc).join(", ")+")":" (tanpa filter)"}.</div>
+    <div class="m-body"><div class="stat-grid">
+      ${kartu("Total baris",fmtN(st.total||0))}
+      ${kartu("Kosong (NULL)",fmtN(st.empty||0))}
+      ${kartu("Nilai unik",fmtN(st.unique||0))}
+      ${kartu("Terkecil (min)",st.min)}
+      ${kartu("Terbesar (max)",st.max)}
+      ${st.numeric?kartu("Rata-rata",st.avg)+kartu("Jumlah",st.sum)
+        :`<div class="st"><span>Rata-rata / jumlah</span><b style="font-family:var(--sans);font-size:12.5px;color:var(--muted)">Bukan kolom numerik</b></div>`}
+    </div></div>
+    <div class="m-foot"><div class="sp"></div><button class="btn" data-close-modal>Tutup</button></div>`);
+}
+
+/* ================= v0.2: impor CSV ================= */
+async function mulaiImporCSV(t){
+  let pv;
+  try{pv=await appCall("ChooseCSVFile");}
+  catch(e){return showError("File CSV tidak bisa dibaca",errMsg(e));}
+  if(!pv||!pv.path)return;   /* dialog dibatalkan */
+  const cols=(t.data&&t.data.columns)||[];
+  const baris1=(pv.rows&&pv.rows[0])||[];
+  const cocokHeader=baris1.some(h=>cols.some(c=>c.name.toLowerCase()===String(h).trim().toLowerCase()));
+  const st={hasHeader:cocokHeader,mapping:[],error:""};
+  const tebak=()=>{
+    st.mapping=Array.from({length:pv.columnCount||baris1.length},(_,i)=>{
+      if(!st.hasHeader)return "";
+      const c=cols.find(x=>x.name.toLowerCase()===String(baris1[i]||"").trim().toLowerCase());
+      return c?c.name:"";});
+  };
+  tebak();
+  const gambar=()=>{
+    const masuk=Math.max(0,(pv.totalRows||0)-(st.hasHeader?1:0));
+    const tampil=(pv.rows||[]).slice(0,8);
+    showModal(`<div class="m-head"><h2>Impor CSV ke ${esc(t.table)}</h2>
+        <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+      <div class="m-sub"><span class="mono">${esc(pv.fileName||pv.path)}</span> ·
+        ${fmtN(pv.sizeBytes||0)} byte · ${fmtN(pv.totalRows||0)} baris di file · ${fmtN(pv.columnCount||0)} kolom CSV.
+        Batas impor 20 MB / 100.000 baris. Sel kosong masuk sebagai NULL; satu transaksi,
+        kalau ada yang gagal tidak ada baris yang masuk.</div>
+      <div class="m-body">
+        ${st.error?`<div class="err-box" style="margin:0 0 13px"><b>Impor gagal — tidak ada baris yang masuk (rollback).</b>\n${esc(st.error)}</div>`:""}
+        <div class="checks" style="padding:0 0 12px">
+          <label><input type="checkbox" id="csv-header" ${st.hasHeader?"checked":""}>
+            Baris pertama adalah header (nama kolom)</label>
+        </div>
+        <div id="csv-mapping">
+        ${st.mapping.map((m,i)=>`<div class="map-row">
+          <span class="csv-col" title="${esc(st.hasHeader?(baris1[i]||""):"Kolom CSV "+(i+1))}">${esc(st.hasHeader?(baris1[i]||"(tanpa nama)"):"Kolom CSV "+(i+1))}</span>
+          <span style="text-align:center;color:var(--faint)">→</span>
+          <select data-map="${i}">
+            <option value="" ${m===""?"selected":""}>Lewati kolom ini</option>
+            ${cols.map(c=>`<option value="${esc(c.name)}" ${m===c.name?"selected":""}>${esc(c.name)} (${esc(c.type||"")})</option>`).join("")}
+          </select></div>`).join("")}
+        </div>
+        <p style="font-size:12.5px;color:var(--muted);margin-top:11px" id="csv-jumlah">
+          <b>${fmtN(masuk)} baris</b> akan dimasukkan ke <span class="mono">${esc(t.table)}</span>${st.hasHeader?" (header tidak ikut)":""}.
+          Kolom tabel yang tidak dipetakan memakai default database.</p>
+        <div class="preview-wrap"><table class="grid"><tbody>
+          ${tampil.map((r,ri)=>`<tr><td class="rn">${ri+1}</td>${r.map(v=>
+            `<td ${st.hasHeader&&ri===0?'style="font-weight:700"':""}>${esc(v)}</td>`).join("")}</tr>`).join("")}
+        </tbody></table></div>
+        <div class="hint" style="margin-top:6px">Pratinjau ${tampil.length} baris pertama apa adanya.</div>
+      </div>
+      <div class="m-foot"><div class="sp"></div>
+        <button class="btn" data-close-modal>Batal</button>
+        <button class="btn primary" id="csv-import">${ic("upload")}Impor ${fmtN(masuk)} baris</button></div>`,
+      {cls:"wide"});
+    $("#csv-header").onchange=e=>{st.hasHeader=e.target.checked; tebak(); gambar();};
+    $$("#csv-mapping [data-map]").forEach(sel=>sel.onchange=()=>{
+      st.mapping[+sel.dataset.map]=sel.value;});
+    $("#csv-import").onclick=async ()=>{
+      const terpakai=st.mapping.filter(Boolean);
+      if(!terpakai.length){st.error="Belum ada kolom CSV yang dipetakan ke kolom tabel."; return gambar();}
+      if(new Set(terpakai).size!==terpakai.length){
+        st.error="Ada kolom tabel yang dipilih lebih dari sekali — tiap kolom tabel hanya boleh diisi satu kolom CSV.";
+        return gambar();}
+      const ok=await confirmModal({judul:"Impor "+fmtN(masuk)+" baris ke "+t.table+"?",
+        ya:"Ya, impor",tidak:"Tidak",
+        isi:`<b>${fmtN(masuk)} baris</b> dari <span class="mono">${esc(pv.fileName||"")}</span> akan dimasukkan ke tabel
+          <span class="mono">${esc(t.table)}</span> di database <span class="mono">${esc(t.db)}</span> dalam satu transaksi.
+          Kalau satu baris saja gagal, seluruhnya dibatalkan (rollback) dan tidak ada yang masuk.`});
+      if(!ok)return gambar();
+      try{
+        const n=await appCall("ImportCSV",{connId:t.connId,database:t.db,table:t.table,
+          path:pv.path,hasHeader:st.hasHeader,mapping:st.mapping.slice()});
+        closeModal();
+        t.page=1; await loadTableData(t);
+        toast(fmtN(n||0)+" baris CSV masuk ke "+t.table);
+      }catch(e){st.error=errMsg(e); gambar();}
+    };
+  };
+  gambar();
+}
+
+/* ================= v0.2: file .sql & script tersimpan ================= */
+async function bukaFileSQL(){
+  let f;
+  try{f=await appCall("OpenSQLFile");}
+  catch(e){return showError("File .sql tidak bisa dibuka",errMsg(e));}
+  if(!f||!f.path)return;
+  if(!state.connections.length)return openConnectionDialog(null);
+  const a=activeTab();
+  await newSqlTab(a?a.connId:undefined,a?a.db:undefined,f.content||"",
+    {title:f.name||"file.sql"});
+}
+async function simpanTabKeFile(t){
+  simpanEditor();
+  const nama=/\.sql$/i.test(t.title)?t.title:t.title+".sql";
+  try{
+    const path=await appCall("ExportText",{suggestedName:nama,content:t.sql||"",kind:"sql"});
+    if(path)toast("Tersimpan ke "+path);
+  }catch(e){showError("File .sql gagal disimpan",errMsg(e));}
+}
+async function openScripts(){
+  simpanEditor();
+  const t=activeTab()&&activeTab().type==="sql"?activeTab():null;
+  let daftar;
+  try{daftar=await appCall("ListScripts")||[];}
+  catch(e){return showError("Script tersimpan tidak bisa dibaca",errMsg(e));}
+  const waktu=s=>{
+    const d=new Date(s);
+    return isNaN(d)?String(s||""):d.toLocaleString("id-ID",
+      {day:"2-digit",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});};
+  showModal(`<div class="m-head"><h2>Script Tersimpan</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub">Disimpan sebagai file .sql di folder data DBKuy komputer ini.
+      Membuka script tidak langsung menjalankannya.</div>
+    <div class="m-body">
+      ${t?`<div class="field"><label>Simpan tab SQL sekarang sebagai</label>
+        <div style="display:flex;gap:8px">
+          <input id="script-name" class="mono" style="flex:1" autocomplete="off"
+            value="${esc(t.title.replace(/\.sql$/i,""))}" placeholder="mis. laporan-stok">
+          <button class="btn primary" id="script-save">${ic("save")}Simpan Script</button>
+        </div></div>`
+        :`<p style="font-size:12.5px;color:var(--muted);margin-bottom:12px">
+            Buka tab Query dulu kalau mau menyimpan script baru.</p>`}
+      <div id="script-list">
+      ${daftar.length?daftar.map((sc,i)=>`<div class="script-row">
+          ${ic("file")}
+          <div style="flex:1;min-width:0"><div class="mono" style="font-size:12.5px">${esc(sc.name)}</div>
+          <div class="hint">Diubah ${esc(waktu(sc.modified))}</div></div>
+          <button class="btn sm" data-script-open="${i}">Buka</button>
+          <button class="btn sm danger-ghost" data-script-del="${i}">${ic("trash")}Hapus</button>
+        </div>`).join("")
+        :`<div class="empty">Belum ada script tersimpan.</div>`}
+      </div>
+    </div>`,{cls:"wide"});
+  const simpan=$("#script-save");
+  if(simpan)simpan.onclick=async ()=>{
+    const nama=$("#script-name").value.trim();
+    if(!nama)return toast("Nama script belum diisi");
+    simpanEditor();
+    try{
+      await appCall("SaveScript",nama,t.sql||"",false);
+      toast("Script "+nama+" tersimpan"); openScripts();
+    }catch(e){
+      const pesan=errMsg(e);
+      if(!pesan.includes("SUDAH_ADA:"))return showError("Script gagal disimpan",pesan);
+      const ok=await confirmModal({judul:"Script "+nama+" sudah ada — timpa?",bahaya:true,
+        ya:"Ya, timpa",tidak:"Tidak",
+        isi:`${esc(pesan.replace(/^[\s\S]*?SUDAH_ADA:\s*/,""))}<br>Menimpa akan mengganti isi script lama dengan isi tab SQL sekarang.`});
+      if(!ok)return openScripts();
+      try{
+        await appCall("SaveScript",nama,t.sql||"",true);
+        toast("Script "+nama+" ditimpa"); openScripts();
+      }catch(e2){showError("Script gagal disimpan",errMsg(e2));}
+    }};
+  $$("[data-script-open]").forEach(b=>b.onclick=async ()=>{
+    const sc=daftar[+b.dataset.scriptOpen];
+    let f;
+    try{f=await appCall("ReadScript",sc.name);}
+    catch(e){return showError("Script tidak bisa dibaca",errMsg(e));}
+    closeModal();
+    const a=activeTab();
+    await newSqlTab(a?a.connId:undefined,a?a.db:undefined,(f&&f.content)||"",
+      {title:(f&&f.name)||sc.name});});
+  $$("[data-script-del]").forEach(b=>b.onclick=async ()=>{
+    const sc=daftar[+b.dataset.scriptDel];
+    const ok=await confirmModal({judul:"Hapus script "+sc.name+"?",bahaya:true,
+      ya:"Ya, hapus",tidak:"Tidak",
+      isi:`File script <span class="mono">${esc(sc.name)}</span> di komputer ini akan dihapus. Database tidak disentuh.`});
+    if(!ok)return openScripts();
+    try{await appCall("DeleteScript",sc.name); toast("Script "+sc.name+" dihapus"); openScripts();}
+    catch(e){showError("Script gagal dihapus",errMsg(e));}});
+}
+
+/* ================= v0.2: DDL objek (trigger/procedure/function) ================= */
+async function openObjectDDL(connId,db,kind,name){
+  simpanEditor();
+  let t=state.tabs.find(x=>x.type==="ddl"&&x.connId===connId&&x.db===db
+    &&x.objKind===kind&&x.objName===name);
+  if(!t){
+    t={id:"ddl"+Date.now()+"-"+(++tabSeq),type:"ddl",title:name,connId,db,
+       objKind:kind,objName:name,ddl:"",loading:true,error:""};
+    state.tabs.push(t);
+  }
+  state.active=t.id; renderAll();
+  if(t.ddl||t.error)return;
+  t.loading=true;
+  try{t.ddl=await appCall("GetObjectDDL",connId,db,kind,name)||"";}
+  catch(e){t.error=errMsg(e);}
+  t.loading=false;
+  if(activeTab()===t)renderContent();
+}
+function renderDDL(t){
+  const c=connById(t.connId);
+  const label={trigger:"Trigger",procedure:"Procedure",function:"Function"}[t.objKind]||t.objKind;
+  $("#content").innerHTML=`
+  <div class="toolbar">
+    <span class="ctx"><span class="${c&&c.production?"prod-name":""}">${esc(c?c.name:"")}</span>
+      <span class="mono">/ ${esc(t.db)} / ${esc(t.objName)}</span></span>
+    <span class="badge type">${esc(label)}</span>
+    <span class="hint">DDL hanya dibaca — ubah lewat tab Query kalau memang perlu</span>
+    <div class="sp"></div>
+    ${t.ddl?`<button class="btn sm" id="ddl-copy">${ic("copy")}Salin DDL</button>`:""}
+  </div>
+  <div class="struct">
+    ${t.loading?`<div class="loading">Memuat DDL ${esc(t.objName)}…</div>`
+      :t.error?`<div class="err-box" style="margin:0"><b>DDL gagal dimuat.</b>\n${esc(t.error)}</div>`
+      :`<pre class="ddl" id="obj-ddl">${highlight(t.ddl||"(DDL kosong)")}</pre>`}
+  </div>`;
+  const b=$("#ddl-copy"); if(b)b.onclick=()=>salinTeks(t.ddl||"","DDL disalin");
+}
+
+/* ================= v0.2: pencarian data lintas tabel ================= */
+function openSearch(connId,db){
+  simpanEditor();
+  let t=state.tabs.find(x=>x.type==="search"&&x.connId===connId&&x.db===db);
+  if(!t){
+    t={id:"cari"+Date.now()+"-"+(++tabSeq),type:"search",title:"Cari Data · "+db,
+       connId,db,keyword:"",result:null,loading:false,error:""};
+    state.tabs.push(t);
+  }
+  state.active=t.id; renderAll();
+  const i=$("#search-keyword"); if(i)i.focus();
+}
+async function jalankanSearch(t){
+  const kata=t.keyword.trim();
+  if(!kata)return toast("Kata kunci belum diisi");
+  t.loading=true; t.error=""; t.result=null; renderContent();
+  try{t.result=await appCall("SearchData",{connId:t.connId,database:t.db,keyword:kata});}
+  catch(e){t.error=errMsg(e);}
+  t.loading=false;
+  if(activeTab()===t)renderContent();
+}
+function renderSearch(t){
+  const c=connById(t.connId), r=t.result;
+  const hits=(r&&r.hits)||[];
+  const grup={};
+  hits.forEach((h,i)=>{(grup[h.table]=grup[h.table]||[]).push({...h,_i:i});});
+  $("#content").innerHTML=`
+  <div class="toolbar">
+    <span class="ctx"><span class="${c&&c.production?"prod-name":""}">${esc(c?c.name:"")}</span>
+      <span class="mono">/ ${esc(t.db)}</span></span>
+    <span class="hint">Kolom teks saja · maks 200 tabel/view · klik hasil membuka tabel dengan filter</span>
+  </div>
+  <div class="data-bar" style="padding:10px 14px">
+    <span class="lbl">${ic("search")}Kata kunci</span>
+    <input type="text" id="search-keyword" value="${esc(t.keyword)}" autocomplete="off"
+      placeholder="mis. beras" style="width:300px">
+    <button class="btn primary" id="search-go" ${t.loading?"disabled":""}>${ic("search")}${t.loading?"Mencari…":"Cari di Semua Tabel"}</button>
+    ${r?`<span class="hint">${fmtN(r.tablesSearched||0)} tabel dicari${r.tablesSkipped?" · "+fmtN(r.tablesSkipped)+" dilewati":""}
+      ${r.truncated?'· <b style="color:var(--amber)">hasil dipotong — batas 200 tabel tercapai atau 60 detik habis</b>':""}</span>`:""}
+  </div>
+  <div id="search-zone" style="flex:1;overflow:auto;min-height:0;padding-top:13px">
+    ${t.loading?`<div class="loading">Mencari “${esc(t.keyword)}” di semua tabel ${esc(t.db)}… database besar bisa makan waktu, batasnya 60 detik.</div>`
+      :t.error?`<div class="err-box"><b>Pencarian gagal.</b>\n${esc(t.error)}</div>`
+      :!r?`<div class="empty">Ketik kata kunci lalu tekan Cari. Yang dicari hanya kolom teks, maks 200 tabel/view pertama.</div>`
+      :!hits.length?`<div class="empty">Tidak ada yang cocok dengan “${esc(t.keyword)}” di ${fmtN(r.tablesSearched||0)} tabel yang dicari.</div>`
+      :Object.entries(grup).map(([tabel,daftar])=>`<div class="hit-group">
+          <div class="hg-head">${ic(daftar[0].kind==="view"?"view":"table")}${esc(tabel)}
+            <span class="hint">${daftar[0].kind==="view"?"view":"tabel"}</span></div>
+          ${daftar.map(h=>`<div class="hit-row">
+            <span class="mono" style="font-size:12.5px;min-width:150px">${esc(h.column)}</span>
+            <span class="badge type">${fmtN(h.count||0)} baris</span>
+            <span class="ex" title="${esc((h.examples||[]).join(" · "))}">${esc((h.examples||[]).join(" · "))}</span>
+            <button class="btn sm" data-hit="${h._i}">Buka dengan filter</button>
+          </div>`).join("")}
+        </div>`).join("")}
+  </div>`;
+  const inp=$("#search-keyword");
+  inp.oninput=e=>{t.keyword=e.target.value;};
+  inp.onkeydown=e=>{if(e.key==="Enter")jalankanSearch(t);};
+  $("#search-go").onclick=()=>jalankanSearch(t);
+  $$("#search-zone [data-hit]").forEach(b=>b.onclick=()=>{
+    const h=hits[+b.dataset.hit]; if(!h)return;
+    const ada=state.tabs.find(x=>x.type==="table"&&x.connId===t.connId
+      &&x.db===t.db&&x.table===h.table);
+    if(ada&&pendingCount(ada)){
+      state.active=ada.id; renderAll();
+      return toast("Simpan atau batalkan dulu "+pendingCount(ada)+" perubahan di "+h.table+" sebelum memfilter dari hasil pencarian");
+    }
+    openTable(t.connId,t.db,h.table,h.kind||"table",{deferLoad:true});
+    const tab=activeTab();
+    tab.filters=[{column:h.column,operator:"contains",value:t.keyword.trim()}];
+    tab.page=1; tab.selected=[];
+    loadTableData(tab);});
+}
+
+/* ================= v0.2: diagram ERD (SVG sendiri, tanpa pustaka) ================= */
+function openERD(connId,db){
+  simpanEditor();
+  let t=state.tabs.find(x=>x.type==="erd"&&x.connId===connId&&x.db===db);
+  if(!t){
+    t={id:"erd"+Date.now()+"-"+(++tabSeq),type:"erd",title:"ERD · "+db,connId,db,
+       data:null,loading:false,error:"",focus:"",showAllLarge:false,erdSearch:"",
+       positions:{},erdView:{x:24,y:24,k:1}};
+    state.tabs.push(t);
+  }
+  state.active=t.id; renderAll();
+  if(!t.data&&!t.loading)loadERD(t);
+}
+async function loadERD(t){
+  t.loading=true; t.error="";
+  if(activeTab()===t)renderContent();
+  try{t.data=await appCall("GetERD",t.connId,t.db);
+    if(t.focus&&!((t.data&&t.data.tables)||[]).some(x=>x.name===t.focus)){t.focus="";t.positions={};}}
+  catch(e){t.data=null; t.error=errMsg(e);}
+  t.loading=false;
+  if(activeTab()===t)renderContent();
+}
+const ERD_W=236, ERD_HEAD=31, ERD_ROW=18.5, ERD_MAKS_KOLOM=14;
+const potong=(s,n)=>String(s??"").length>n?String(s).slice(0,n-1)+"…":String(s??"");
+function erdTampil(t){
+  const semua=(t.data&&t.data.tables)||[];
+  if(!t.focus){
+    /* urutan BFS dari foreign key supaya tabel berelasi bertetangga */
+    const urut=[], sudah=new Set();
+    const tetangga=x=>{
+      const n=new Set();
+      (x.foreignKeys||[]).forEach(f=>n.add(f.refTable));
+      semua.forEach(y=>(y.foreignKeys||[]).forEach(f=>{if(f.refTable===x.name)n.add(y.name);}));
+      return semua.filter(y=>n.has(y.name));};
+    for(const awal of semua){
+      if(sudah.has(awal.name))continue;
+      const antri=[awal];
+      while(antri.length){
+        const x=antri.shift();
+        if(sudah.has(x.name))continue;
+        sudah.add(x.name); urut.push(x);
+        tetangga(x).forEach(y=>{if(!sudah.has(y.name))antri.push(y);});
+      }
+    }
+    return urut;
+  }
+  const nama=new Set([t.focus]);
+  for(const x of semua)for(const fk of x.foreignKeys||[]){
+    if(x.name===t.focus)nama.add(fk.refTable);
+    if(fk.refTable===t.focus)nama.add(x.name);
+  }
+  /* tabel fokus di depan supaya tata letaknya bisa ditebak */
+  return semua.filter(x=>nama.has(x.name))
+    .sort((a,b)=>(b.name===t.focus)-(a.name===t.focus));
+}
+function erdLayout(t,tables){
+  const kolom=tables.length<=3?Math.max(1,tables.length):4;
+  const pos={}, tinggiBaris=[];
+  tables.forEach((x,i)=>{
+    const tampil=Math.min((x.columns||[]).length,ERD_MAKS_KOLOM);
+    const lebih=(x.columns||[]).length>tampil?1:0;
+    const h=ERD_HEAD+(tampil+lebih)*ERD_ROW+8;
+    const r=Math.floor(i/kolom);
+    tinggiBaris[r]=Math.max(tinggiBaris[r]||0,h);
+    pos[x.name]={table:x,w:ERD_W,h,kolomTampil:tampil,lebih,
+      x:(i%kolom)*(ERD_W+54),y:0,_r:r};
+  });
+  let y=0; const yBaris=tinggiBaris.map(h=>{const v=y; y+=h+56; return v;});
+  for(const x of tables){
+    const p=pos[x.name]; p.y=yBaris[p._r]; delete p._r;
+    const geser=(t.positions||{})[x.name];
+    if(geser){p.x=geser.x; p.y=geser.y;}
+  }
+  return pos;
+}
+function erdPalet(ekspor){
+  if(!ekspor)return {bg:"var(--editor)",panel:"var(--panel2)",head:"var(--panel3)",
+    border:"var(--border2)",text:"var(--text)",muted:"var(--faint)",
+    accent:"var(--accent)",amber:"var(--amber)",violet:"var(--violet)",garis:"var(--faint)"};
+  return state.theme==="light"
+    ?{bg:"#ffffff",panel:"#ffffff",head:"#e9ebf0",border:"#bcc2cf",text:"#1d232e",
+      muted:"#8892a2",accent:"#1f6ae1",amber:"#9a6a0d",violet:"#7545c9",garis:"#8892a2"}
+    :{bg:"#171a20",panel:"#20242c",head:"#262b34",border:"#383e4a",text:"#dde3ec",
+      muted:"#6b7484",accent:"#4c8dff",amber:"#e0a53e",violet:"#b18cff",garis:"#98a2b3"};
+}
+function erdIsiSVG(t,tables,pos,pal){
+  const yKolom=(p,nama)=>{
+    const i=(p.table.columns||[]).findIndex(c=>c.name===nama);
+    return i>=0&&i<p.kolomTampil?ERD_HEAD+i*ERD_ROW+ERD_ROW/2+4:p.h/2;};
+  let garis="";
+  for(const x of tables)for(const fk of x.foreignKeys||[]){
+    const a=pos[x.name], b=pos[fk.refTable];
+    if(!a||!b)continue;
+    if(x.name===fk.refTable){
+      const y1=a.y+yKolom(a,fk.column), y2=a.y+yKolom(a,fk.refColumn);
+      garis+=`<path d="M ${a.x+a.w} ${y1} C ${a.x+a.w+46} ${y1}, ${a.x+a.w+46} ${y2}, ${a.x+a.w} ${y2}"
+        fill="none" stroke="${pal.garis}" stroke-width="1.5" marker-end="url(#erd-arrow)"/>`;
+      continue;
+    }
+    const keKanan=(b.x+b.w/2)>=(a.x+a.w/2);
+    const x1=keKanan?a.x+a.w:a.x, x2=keKanan?b.x:b.x+b.w;
+    const y1=a.y+yKolom(a,fk.column), y2=b.y+yKolom(b,fk.refColumn);
+    const dx=Math.max(36,Math.abs(x2-x1)/2)*(keKanan?1:-1);
+    garis+=`<path d="M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}"
+      fill="none" stroke="${pal.garis}" stroke-width="1.5" marker-end="url(#erd-arrow)"/>
+      <circle cx="${x1}" cy="${y1}" r="3" fill="${pal.accent}"/>`;
+  }
+  const kotak=tables.map(x=>{
+    const p=pos[x.name], fkCols=new Set((x.foreignKeys||[]).map(f=>f.column));
+    const fokus=t.focus===x.name;
+    const baris=(x.columns||[]).slice(0,p.kolomTampil).map((col,i)=>{
+      const y=ERD_HEAD+i*ERD_ROW+13.5;
+      const tanda=col.pk?"PK":fkCols.has(col.name)?"FK":"";
+      return `${tanda?`<text x="10" y="${y}" font-size="9" font-weight="700"
+          fill="${col.pk?pal.amber:pal.violet}">${tanda}</text>`:""}
+        <text x="34" y="${y}" font-size="11.5" font-family="Consolas,'DejaVu Sans Mono',monospace"
+          fill="${pal.text}">${esc(potong(col.name,19))}</text>
+        <text x="${ERD_W-10}" y="${y}" font-size="9.5" text-anchor="end"
+          font-family="Consolas,'DejaVu Sans Mono',monospace" fill="${pal.muted}">${esc(potong(col.type,13))}</text>`;
+    }).join("");
+    return `<g class="erd-box" data-erd-table="${esc(x.name)}" transform="translate(${p.x},${p.y})">
+      <rect width="${ERD_W}" height="${p.h}" rx="9" fill="${pal.panel}"
+        stroke="${fokus?pal.accent:pal.border}" stroke-width="${fokus?2:1.2}"/>
+      <path d="M 0 9 a 9 9 0 0 1 9 -9 h ${ERD_W-18} a 9 9 0 0 1 9 9 v ${ERD_HEAD-9} h -${ERD_W} Z"
+        fill="${x.kind==="view"?pal.head:pal.head}"/>
+      <text x="12" y="20.5" font-size="12.5" font-weight="700"
+        font-family="Consolas,'DejaVu Sans Mono',monospace" fill="${pal.text}">${esc(potong(x.name,24))}</text>
+      <text x="${ERD_W-10}" y="20.5" font-size="9" text-anchor="end" fill="${pal.muted}">${x.kind==="view"?"VIEW":"TABEL"}</text>
+      ${baris}
+      ${p.lebih?`<text x="34" y="${ERD_HEAD+p.kolomTampil*ERD_ROW+13.5}" font-size="10.5"
+        fill="${pal.muted}">+${(x.columns||[]).length-p.kolomTampil} kolom lagi</text>`:""}
+    </g>`;
+  }).join("");
+  return `<defs><marker id="erd-arrow" viewBox="0 0 10 10" refX="9" refY="5"
+      markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="${pal.garis}"/></marker></defs>${garis}${kotak}`;
+}
+function renderERD(t){
+  const c=connById(t.connId);
+  const semua=(t.data&&t.data.tables)||[];
+  const tables=erdTampil(t);
+  const besar=semua.length>60&&!t.focus&&!t.showAllLarge;
+  const relasi=tables.reduce((n,x)=>n+(x.foreignKeys||[]).filter(f=>
+    tables.some(y=>y.name===f.refTable)).length,0);
+  $("#content").innerHTML=`
+  <div class="toolbar">
+    <span class="ctx"><span class="${c&&c.production?"prod-name":""}">${esc(c?c.name:"")}</span>
+      <span class="mono">/ ${esc(t.db)}</span></span>
+    ${t.data?`<select class="ctx-sel mono" id="erd-focus" title="Fokus satu tabel beserta yang berelasi">
+        <option value="" ${!t.focus?"selected":""}>Semua tabel (${semua.length})</option>
+        ${semua.map(x=>`<option value="${esc(x.name)}" ${t.focus===x.name?"selected":""}>${esc(x.name)}</option>`).join("")}
+      </select>
+      ${t.focus?`<button class="btn sm" id="erd-all">Kembali ke semua</button>`:""}
+      <span class="hint">${tables.length} tabel · ${relasi} relasi foreign key · geser kotak/latar, roda mouse zoom</span>`:""}
+    <div class="sp"></div>
+    ${t.data&&!besar?`<button class="iconbtn" id="erd-zoom-out" title="Perkecil">${ic("minus")}</button>
+      <span class="hint mono" id="erd-zoom-label" style="flex:none">${Math.round(t.erdView.k*100)}%</span>
+      <button class="iconbtn" id="erd-zoom-in" title="Perbesar">${ic("plus")}</button>
+      <button class="btn sm ghost" id="erd-reset">Reset tampilan</button>
+      <button class="btn sm" id="erd-export">${ic("download")}Ekspor SVG</button>`:""}
+    <button class="iconbtn" id="erd-refresh" title="Muat ulang ERD">${ic("refresh")}</button>
+  </div>
+  <div id="erd-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`;
+  $("#erd-refresh").onclick=()=>{t.data=null; t.positions={}; loadERD(t);};
+  const z=$("#erd-body");
+  if(t.loading&&!t.data){z.innerHTML=`<div class="loading">Memuat diagram ${esc(t.db)}…</div>`;return;}
+  if(t.error){
+    z.innerHTML=`<div class="err-box"><b>ERD gagal dimuat.</b>\n${esc(t.error)}</div>`;return;}
+  if(!t.data){z.innerHTML=`<div class="loading">Memuat diagram…</div>`;return;}
+  const fokusKe=nama=>{
+    t.focus=nama; t.positions={}; t.erdView={x:24,y:24,k:1}; renderContent();};
+  $("#erd-focus").onchange=e=>fokusKe(e.target.value);
+  const semuaBtn=$("#erd-all"); if(semuaBtn)semuaBtn.onclick=()=>fokusKe("");
+  if(!semua.length){
+    z.innerHTML=`<div class="empty">Belum ada tabel di database ini, jadi belum ada yang digambar.</div>`;return;}
+  if(besar){
+    const q=t.erdSearch.trim().toLowerCase();
+    const cocok=semua.filter(x=>!q||x.name.toLowerCase().includes(q)).slice(0,30);
+    z.innerHTML=`<div class="erd-empty"><div class="welcome" style="padding:0"><div class="card">
+      <h1>${fmtN(semua.length)} tabel — pilih fokus dulu</h1>
+      <p>Menggambar semuanya sekaligus biasanya tidak terbaca. Cari satu tabel untuk melihatnya
+         beserta tabel yang berelasi, atau tetap tampilkan semua kalau memang itu yang dicari.</p>
+      <div class="field"><label>Cari tabel</label>
+        <input id="erd-search" class="mono" value="${esc(t.erdSearch)}" autocomplete="off" placeholder="mis. produk"></div>
+      <div id="erd-pilihan" style="display:flex;flex-wrap:wrap;gap:6px">
+        ${cocok.map(x=>`<button class="btn sm mono" data-erd-pick="${esc(x.name)}">${esc(x.name)}</button>`).join("")
+          ||`<span class="hint">Tidak ada tabel yang cocok.</span>`}
+      </div>
+      <div class="row"><button class="btn" id="erd-show-all">Tetap tampilkan semua ${fmtN(semua.length)} tabel</button></div>
+      <p class="hint" style="margin-top:10px">Peringatan: diagramnya besar dan mungkin terasa berat saat digeser.</p>
+    </div></div></div>`;
+    const inp=$("#erd-search");
+    inp.oninput=e=>{t.erdSearch=e.target.value; renderContent();
+      const x=$("#erd-search"); x.focus(); x.setSelectionRange(x.value.length,x.value.length);};
+    $$("[data-erd-pick]").forEach(b=>b.onclick=()=>fokusKe(b.dataset.erdPick));
+    $("#erd-show-all").onclick=()=>{t.showAllLarge=true; renderContent();};
+    return;
+  }
+  const pos=erdLayout(t,tables);
+  z.innerHTML=`<div id="erd-zone"><svg id="erd-svg" role="img" aria-label="Diagram ERD ${esc(t.db)}">
+    <g id="erd-world" transform="translate(${t.erdView.x},${t.erdView.y}) scale(${t.erdView.k})">
+    ${erdIsiSVG(t,tables,pos,erdPalet(false))}</g></svg></div>`;
+  const svg=$("#erd-svg"), world=$("#erd-world");
+  const gambarUlang=()=>{
+    world.setAttribute("transform",
+      `translate(${t.erdView.x},${t.erdView.y}) scale(${t.erdView.k})`);
+    const l=$("#erd-zoom-label"); if(l)l.textContent=Math.round(t.erdView.k*100)+"%";};
+  const zoom=f=>{t.erdView.k=Math.min(2.5,Math.max(.25,t.erdView.k*f)); gambarUlang();};
+  $("#erd-zoom-in").onclick=()=>zoom(1.2);
+  $("#erd-zoom-out").onclick=()=>zoom(1/1.2);
+  $("#erd-reset").onclick=()=>{t.erdView={x:24,y:24,k:1}; t.positions={}; renderContent();};
+  $("#erd-export").onclick=async ()=>{
+    const pal=erdPalet(true);
+    const xs=tables.map(x=>pos[x.name].x), ys=tables.map(x=>pos[x.name].y);
+    const x0=Math.min(...xs)-24, y0=Math.min(...ys)-24;
+    const w=Math.max(...tables.map(x=>pos[x.name].x+pos[x.name].w))-x0+24;
+    const h=Math.max(...tables.map(x=>pos[x.name].y+pos[x.name].h))-y0+24;
+    const isi=`<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="${x0} ${y0} ${Math.ceil(w)} ${Math.ceil(h)}" font-family="Segoe UI, Inter, sans-serif">`
+      +`<rect x="${x0}" y="${y0}" width="${Math.ceil(w)}" height="${Math.ceil(h)}" fill="${pal.bg}"/>`
+      +erdIsiSVG(t,tables,pos,pal)+`</svg>\n`;
+    try{
+      const path=await appCall("ExportText",
+        {suggestedName:"erd-"+t.db+(t.focus?"-"+t.focus:"")+".svg",content:isi,kind:"svg"});
+      if(path)toast("Tersimpan ke "+path);
+    }catch(e){showError("Ekspor SVG gagal",errMsg(e));}};
+  svg.addEventListener("wheel",e=>{
+    e.preventDefault();
+    const r=svg.getBoundingClientRect(), mx=e.clientX-r.left, my=e.clientY-r.top;
+    const lama=t.erdView.k;
+    t.erdView.k=Math.min(2.5,Math.max(.25,lama*(e.deltaY<0?1.12:1/1.12)));
+    t.erdView.x=mx-(mx-t.erdView.x)*(t.erdView.k/lama);
+    t.erdView.y=my-(my-t.erdView.y)*(t.erdView.k/lama);
+    gambarUlang();},{passive:false});
+  /* geser: kotak tabel sendiri, latar menggeser seluruh diagram */
+  svg.addEventListener("mousedown",e=>{
+    const kotakEl=e.target.closest(".erd-box");
+    const awal={x:e.clientX,y:e.clientY};
+    const nama=kotakEl&&kotakEl.dataset.erdTable;
+    const asal=nama?{...pos[nama]}:{...t.erdView};
+    let bergerak=false;
+    const pindah=ev=>{
+      const dx=ev.clientX-awal.x, dy=ev.clientY-awal.y;
+      if(Math.abs(dx)+Math.abs(dy)>2)bergerak=true;
+      if(nama){
+        t.positions[nama]={x:asal.x+dx/t.erdView.k,y:asal.y+dy/t.erdView.k};
+        kotakEl.setAttribute("transform",
+          `translate(${t.positions[nama].x},${t.positions[nama].y})`);
+      }else{t.erdView.x=asal.x+dx; t.erdView.y=asal.y+dy; gambarUlang();}
+    };
+    const lepas=()=>{
+      window.removeEventListener("mousemove",pindah);
+      window.removeEventListener("mouseup",lepas);
+      if(nama&&bergerak)renderContent();   /* garis relasi mengikuti kotak */
+    };
+    window.addEventListener("mousemove",pindah);
+    window.addEventListener("mouseup",lepas);
+  });
+}
+
+function mintaTabelTujuan(t,r){
+  const m=/\bFROM\s+[`"\[]?([A-Za-z_]\w*)/i.exec(r.statement||"");
+  const tebakan=m?m[1]:"hasil_query";
+  showModal(`<div class="m-head"><h2>SQL INSERT dari hasil query</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub">${fmtN((r.rows||[]).length)} baris hasil. Nama tabel tujuan di bawah ini
+      ${m?"ditebak dari FROM query-nya":"belum diketahui dari query-nya"} — ganti kalau tujuannya tabel lain.
+      Belum ada yang dijalankan.</div>
+    <div class="m-body"><div class="field" style="margin:0"><label>Nama tabel tujuan</label>
+      <input id="qsql-table" class="mono" value="${esc(tebakan)}" autocomplete="off"></div></div>
+    <div class="m-foot"><div class="sp"></div>
+      <button class="btn" data-close-modal>Batal</button>
+      <button class="btn primary" id="qsql-preview">${ic("code")}Pratinjau INSERT</button></div>`);
+  $("#qsql-preview").onclick=()=>{
+    const nama=$("#qsql-table").value.trim();
+    if(!nama)return toast("Nama tabel tujuan belum diisi");
+    showInsertSQL({connId:t.connId,table:nama,
+      columns:(r.columns||[]).map(x=>x.name),
+      columnTypes:(r.columns||[]).map(x=>x.type||""),rows:r.rows||[]});};
+  $("#qsql-table").focus(); $("#qsql-table").select();
+}
+
+/* ================= umum & init ================= */
+function setTheme(th,simpan=false){
+  state.theme=th==="light"?"light":"dark";
+  document.documentElement.dataset.theme=state.theme;
+  $("#theme-btn").innerHTML=ic(state.theme==="dark"?"sun":"moon");
+  $("#theme-btn").title=state.theme==="dark"?"Ganti ke tema terang":"Ganti ke tema gelap";
+  if(simpan)appCall("SaveTheme",state.theme).catch(e=>toast("Tema belum tersimpan: "+errMsg(e)));
+}
+$("#theme-btn").onclick=()=>setTheme(state.theme==="dark"?"light":"dark",true);
+$("#new-conn-btn").onclick=()=>openConnectionDialog(null);
+$("#menu-koneksi").onclick=()=>openConnectionDialog(null);
+$("#menu-query").onclick=()=>newSqlTab();
+$("#menu-riwayat").onclick=()=>openHistory(activeTab());
+$("#menu-buka-sql").onclick=()=>bukaFileSQL();
+$("#menu-script").onclick=()=>openScripts();
+$("#refresh-btn").onclick=async ()=>{
+  const termuat=Object.keys(state.schemas).map(k=>k.split("\u0000"));
+  const sasaran=termuat.length?termuat
+    :state.connections.filter(c=>cs(c.id).connected&&cs(c.id).database)
+        .map(c=>[c.id,cs(c.id).database]);
+  if(!sasaran.length)return toast("Belum ada koneksi terhubung untuk dimuat ulang");
+  sasaran.forEach(([id,db])=>dropSchemaCache(id,db));
+  renderTree();
+  await Promise.all(sasaran.map(([id,db])=>loadSchema(id,db,true)));
+  toast("Skema dimuat ulang, cache autocomplete diperbarui");
+};
+$("#tree-search").addEventListener("input",e=>{state.treeQuery=e.target.value;renderTree();});
+document.addEventListener("keydown",e=>{
+  if(e.key!=="Escape")return;
+  /* Esc menutup menu tab tanpa menutup tab apa pun */
+  if($("#ctx-menu").style.display==="block"){tutupMenuKonteks();return;}
+  if($("#tab-menu").style.display==="block"){tutupMenuTab();return;}
+  /* Esc di modal = Tidak/Batal, tidak pernah menjalankan apa pun */
+  if($("#overlay").style.display==="flex")closeModal();
+});
+document.addEventListener("mousedown",e=>{
+  if(!e.target.closest("#tab-menu"))tutupMenuTab();
+  if(!e.target.closest("#ctx-menu"))tutupMenuKonteks();
+});
+window.addEventListener("resize",()=>{tutupMenuTab();tutupMenuKonteks();});
+async function init(){
+  setTheme(state.theme);
+  renderAll();
+  try{
+    const b=await appCall("Bootstrap");
+    state.connections=b.connections||[];
+    state.history=b.history||[];
+    state.version=b.version||"";
+    state.configDir=b.configDir||"";
+    state.booted=true; state.bootError="";
+    if(state.connections.length)cs(state.connections[0].id).open=true;
+    $("#app-version").textContent=state.version;
+    setTheme(b.theme||"dark");
+  }catch(e){
+    state.booted=false; state.bootError=errMsg(e);
+  }
+  renderAll();
+}
+init();
+
+</script>
+</body>
+</html>

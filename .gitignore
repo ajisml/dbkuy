@@ -1,0 +1,35 @@
+# Binary dan hasil build
+/build/bin/
+/build/windows/installer/tmp/
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Dependensi/cache/log
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.cache/
+tmp/
+
+# Rahasia dan data lokal
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+credentials*.json
+connections.json
+
+# Database lokal, kecuali contoh fiktif yang memang bagian proyek
+*.db
+*.sqlite
+*.sqlite3
+!/contoh-dbkuy.db
+
+# Editor/OS
+.DS_Store
+.idea/
+.vscode/
