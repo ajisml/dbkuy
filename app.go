@@ -44,7 +44,14 @@ type App struct {
 func dirDataApp() string {
 	base, err := os.UserConfigDir()
 	if err != nil || base == "" {
-		base, _ = os.UserHomeDir()
+		// Pola sama dengan POS Kaskuy: jangan pernah menghasilkan
+		// path kosong/relatif tak terduga.
+		home, herr := os.UserHomeDir()
+		if herr == nil && home != "" {
+			base = filepath.Join(home, ".config")
+		} else {
+			base = "."
+		}
 	}
 	return filepath.Join(base, "DBKuy")
 }

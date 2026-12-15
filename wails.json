@@ -10,7 +10,7 @@
   "info": {
     "companyName": "Kaskuy",
     "productName": "DBKuy",
-    "productVersion": "0.2.0",
+    "productVersion": "0.2.1",
     "copyright": "",
     "comments": "Database manager desktop ringan — MySQL/MariaDB + SQLite, Golang + Wails"
   }
