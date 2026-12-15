@@ -6,9 +6,18 @@ SQLite**, dibuat dengan **Go + Wails** dan antarmuka berbahasa Indonesia.
 Fokusnya sederhana: alat harian untuk melihat skema, mengolah data, dan
 menjalankan SQL tanpa membawa runtime Java atau browser sendiri. Di Windows,
 DBKuy memakai Microsoft Edge WebView2 yang umumnya sudah tersedia. Build
-Windows v0.2.0 menghasilkan `dbkuy.exe` sebesar **13.863.936 byte** dan
-installer NSIS sebesar **7.600.546 byte**. Binary tidak disimpan di repo ini;
-source-nya dapat dibangun dengan langkah di bawah.
+Windows v0.2.0 menghasilkan `dbkuy.exe` sebesar **13.863.936 byte**.
+
+## Unduh untuk Windows
+
+**[Unduh DBKuy.exe](https://github.com/ajisml/dbkuy/releases/latest/download/dbkuy.exe)**
+— Windows 64-bit, tanpa proses instalasi. Simpan file-nya lalu klik dua kali
+untuk menjalankan. DBKuy membutuhkan Microsoft Edge WebView2, yang umumnya
+sudah tersedia di Windows 10 dan 11.
+
+File ini belum ditandatangani dengan sertifikat code signing, jadi Windows
+SmartScreen mungkin menampilkan peringatan saat pertama kali dibuka. Checksum
+SHA-256 tersedia di halaman release untuk memeriksa file yang diunduh.
 
 ![Data tabel dan filter DBKuy](docs/screenshots/filter-data.png)
 
