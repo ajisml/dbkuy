@@ -57,7 +57,7 @@ svg.ic{width:15px;height:15px;flex:none;stroke:currentColor;fill:none;stroke-wid
 .logo .mark svg{width:13px;height:13px;stroke-width:2}
 .logo small{color:var(--faint);font-weight:500;font-size:11px;margin-left:1px}
 .menus{display:flex;gap:2px;color:var(--muted)}
-.menus button{padding:4px 9px;border-radius:5px}
+.menus button{padding:4px 9px;border-radius:5px;display:inline-flex;align-items:center;gap:5px}
 .menus button:hover{background:var(--hover);color:var(--text)}
 #titlebar .sp{flex:1}
 .winbtns{display:flex;gap:2px;color:var(--muted)}
@@ -365,6 +365,12 @@ th .sort-ic{width:12px;height:12px;color:var(--accent);vertical-align:-2px}
 .loading{padding:26px;text-align:center;color:var(--faint)}
 #sidebar{width:302px}
 .badge{font-size:9px;padding:1.5px 5px;flex:none}
+.shortcut-list{display:grid;gap:8px}
+.shortcut-row{display:grid;grid-template-columns:190px 1fr;gap:14px;align-items:center;
+  padding:10px 12px;border:1px solid var(--border);border-radius:9px;background:var(--panel)}
+.shortcut-row .keys{white-space:nowrap}.shortcut-row kbd{font-size:11.5px;padding:2px 6px}
+.shortcut-row p{color:var(--muted);font-size:12.5px;line-height:1.55}
+.shortcut-row p b{color:var(--text)}
 .conn-acts .btn{padding:2.5px 6.5px;gap:4px}
 .trow.conn .nm{min-width:0}
 /* Dropdown native WebKit mengabaikan background tema (putih, teks tak
@@ -495,6 +501,7 @@ pre.code-box{background:var(--editor);border:1px solid var(--border);border-radi
 <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15.5V4.5M7 9l5-5 5 5M4.5 20h15"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20.5h16.5M7.5 20.5v-6M12.5 20.5V6M17.5 20.5v-9.5"/></symbol>
 <symbol id="i-eraser" viewBox="0 0 24 24"><path d="m7 20-3.2-3.2a1.8 1.8 0 0 1 0-2.6L13.6 4.4a1.8 1.8 0 0 1 2.6 0l3.4 3.4a1.8 1.8 0 0 1 0 2.6L12 18"/><path d="M7 20h13M9.5 11.5l5 5"/></symbol>
+<symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6 9.5h.2M9.5 9.5h.2M13 9.5h.2M16.5 9.5h.2M6 12.5h.2M9.5 12.5h.2M13 12.5h.2M16.5 12.5h.2M7.5 15.5h9"/></symbol>
 </defs></svg>
 <header id="titlebar">
   <div class="logo"><span class="mark"><svg class="ic"><use href="#i-db"/></svg></span>DBKuy<small id="app-version"></small></div>
@@ -504,6 +511,7 @@ pre.code-box{background:var(--editor);border:1px solid var(--border);border-radi
     <button id="menu-riwayat">Riwayat</button>
     <button id="menu-buka-sql">Buka File .sql</button>
     <button id="menu-script">Script Tersimpan</button>
+    <button id="menu-shortcut" title="Lihat shortcut keyboard"><svg class="ic"><use href="#i-keyboard"/></svg> Shortcut</button>
   </nav>
   <div class="sp"></div>
   <button class="iconbtn" id="theme-btn" title="Ganti tema gelap / terang" aria-label="Ganti tema"></button>
@@ -1721,6 +1729,7 @@ function renderResults(t){
       <span class="meta">Tidak ada statement yang dijalankan.</span></div>`;
     return;
   }
+  const csvTerakhir=t.results.reduce((a,r,n)=>!r.error&&r.isQuery?n:a,-1);
   z.innerHTML=t.results.map((r,n)=>{
     const cols=r.columns||[], rows=r.rows||[];
     const semua=t.showAll[n]||rows.length<=BATAS_TAMPIL;
@@ -1736,7 +1745,7 @@ function renderResults(t){
         <span class="meta">${meta}</span>
         <span class="stmt" title="${esc(r.statement||"")}">${esc((r.statement||"").replace(/\s+/g," "))}</span>
         <div class="sp"></div>
-        ${!r.error&&r.isQuery?`<button class="btn sm ghost" data-export="csv" data-n="${n}">${ic("download")}CSV</button>
+        ${!r.error&&r.isQuery?`<button class="btn sm ghost" data-export="csv" data-n="${n}" title="${n===csvTerakhir?"Ekspor hasil ini ke CSV (Ctrl+E)":"Ekspor hasil ini ke CSV. Ctrl+E mengekspor hasil query sukses terakhir"}">${ic("download")}CSV</button>
         <button class="btn sm ghost" data-export="json" data-n="${n}">${ic("download")}JSON</button>
         <button class="btn sm ghost" data-sql-result="${n}" ${rows.length?"":"disabled"} title="${rows.length?"Buat SQL INSERT dari hasil ini":"Tidak ada baris untuk dibuatkan SQL INSERT"}">${ic("code")}SQL</button>`:""}
       </div>
@@ -1962,7 +1971,7 @@ function renderData(t){
         title="${esc(alasanTulis||"Impor CSV ke tabel ini (maks 20 MB / 100.000 baris)")}">${ic("upload")}Impor CSV</button>
       <div class="sp"></div>
       <span class="lbl">Ekspor tabel${t.filters.length?" terfilter":""} (maks 50.000 baris)</span>
-      <button class="btn sm ghost" id="tbl-csv" title="Ekspor semua baris yang cocok filter, bukan hanya halaman ini">${ic("download")}CSV</button>
+      <button class="btn sm ghost" id="tbl-csv" title="Ekspor semua baris yang cocok filter ke CSV, bukan hanya halaman ini (Ctrl+E)">${ic("download")}CSV</button>
       <button class="btn sm ghost" id="tbl-json" title="Ekspor semua baris yang cocok filter, bukan hanya halaman ini">${ic("download")}JSON</button>
       <button class="btn sm ghost" id="tbl-sql" title="Ekspor INSERT semua baris yang cocok filter">${ic("download")}SQL</button>
     </div>
@@ -3053,6 +3062,75 @@ function mintaTabelTujuan(t,r){
   $("#qsql-table").focus(); $("#qsql-table").select();
 }
 
+
+/* ================= shortcut keyboard =================
+   Ctrl+E selalu berarti ekspor CSV konteks aktif. Tab tabel memakai
+   exportTable yang sama persis dengan tombol CSV (filter aktif dari
+   server, bukan halaman layar). Tab SQL memakai hasil query SUKSES
+   TERAKHIR, supaya beberapa statement tetap bisa ditebak. Editor SQL
+   dikecualikan dari penjagaan kotak isian; modal, edit sel, dan isian
+   teks biasa tidak pernah memicu ekspor diam-diam. */
+function openShortcuts(){
+  const baris=(keys,isi)=>`<div class="shortcut-row"><span class="keys">${keys}</span><p>${isi}</p></div>`;
+  showModal(`<div class="m-head"><h2>Shortcut keyboard</h2>
+      <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
+    <div class="m-sub">Shortcut yang memang tersedia di DBKuy.</div>
+    <div class="m-body"><div class="shortcut-list">
+      ${baris("<kbd>Ctrl</kbd> + <kbd>E</kbd>",
+        "<b>Ekspor CSV.</b> Di data tabel: semua baris yang cocok filter aktif. Di tab Query: hasil query sukses terakhir. Tidak jalan saat jendela dialog, edit sel, atau kotak isian biasa sedang aktif.")}
+      ${baris("<kbd>Ctrl</kbd> + <kbd>Enter</kbd>","<b>Jalankan query</b> dari editor SQL.")}
+      ${baris("<kbd>Ctrl</kbd> + <kbd>Space</kbd>","<b>Buka autocomplete</b> di editor SQL.")}
+      ${baris("<kbd>↑</kbd> <kbd>↓</kbd> · <kbd>Enter</kbd>/<kbd>Tab</kbd>",
+        "Pilih dan pakai saran autocomplete. <kbd>Tab</kbd> tanpa autocomplete menambah indentasi SQL.")}
+      ${baris("<kbd>Enter</kbd>",
+        "Buka tabel/objek yang sedang fokus di pohon, terapkan filter atau pencarian, dan selesaikan edit sel.")}
+      ${baris("<kbd>Esc</kbd>",
+        "Tutup autocomplete, menu, atau dialog; saat edit sel, batalkan edit itu.")}
+    </div></div>
+    <div class="m-foot"><div class="sp"></div><button class="btn" data-close-modal>Tutup</button></div>`,
+    {cls:"wide"});
+}
+function fokusIsianBiasa(){
+  const a=document.activeElement;
+  if(!a||a.id==="sql")return false;
+  if(a.isContentEditable||a.tagName==="SELECT"||a.tagName==="TEXTAREA")return true;
+  return a.tagName==="INPUT"&&
+    ["","text","password","search","number","email","url","tel"].includes((a.type||"").toLowerCase());
+}
+function shortcutEksporCSV(){
+  if($("#overlay").style.display==="flex")
+    return toast("Tutup jendela ini dulu untuk ekspor CSV");
+  if($(".cell-edit"))
+    return toast("Selesaikan edit sel dulu untuk ekspor CSV");
+  if(fokusIsianBiasa())
+    return toast("Keluar dari kotak isian dulu untuk ekspor CSV");
+  tutupMenuTab(); tutupMenuKonteks();
+  const t=activeTab();
+  if(!t)return toast("Belum ada tab data atau query untuk diekspor ke CSV");
+  if(t.type==="table"){
+    if(t.view!=="data")
+      return toast("Ctrl+E hanya untuk data tabel — buka tampilan Data dulu");
+    const c=connById(t.connId);
+    if(!c||!cs(c.id).connected)
+      return toast("Koneksi sedang terputus, data belum bisa diekspor");
+    if(t.loading)return toast("Data masih dimuat, tunggu sebentar untuk ekspor CSV");
+    if(t.error||!t.data)
+      return toast("Data tabel belum termuat, jadi belum bisa diekspor");
+    return exportTable(t,"csv");
+  }
+  if(t.type==="sql"){
+    const btn=$("#run-btn");
+    if(btn&&btn.disabled)return toast("Query masih berjalan, tunggu hasilnya untuk ekspor CSV");
+    const hasil=(t.results||[]).filter(r=>!r.error&&r.isQuery);
+    if(!hasil.length)
+      return toast("Belum ada hasil query sukses untuk diekspor ke CSV");
+    const r=hasil[hasil.length-1];
+    return exportData("csv","hasil-query",(r.columns||[]).map(c=>c.name),r.rows||[]);
+  }
+  const nama={erd:"diagram ERD",search:"pencarian data",ddl:"DDL"}[t.type]||"tab ini";
+  return toast("Ctrl+E tidak tersedia di "+nama+" — buka data tabel atau tab Query");
+}
+
 /* ================= umum & init ================= */
 function setTheme(th,simpan=false){
   state.theme=th==="light"?"light":"dark";
@@ -3068,6 +3146,7 @@ $("#menu-query").onclick=()=>newSqlTab();
 $("#menu-riwayat").onclick=()=>openHistory(activeTab());
 $("#menu-buka-sql").onclick=()=>bukaFileSQL();
 $("#menu-script").onclick=()=>openScripts();
+$("#menu-shortcut").onclick=()=>openShortcuts();
 $("#refresh-btn").onclick=async ()=>{
   const termuat=Object.keys(state.schemas).map(k=>k.split("\u0000"));
   const sasaran=termuat.length?termuat
@@ -3081,6 +3160,9 @@ $("#refresh-btn").onclick=async ()=>{
 };
 $("#tree-search").addEventListener("input",e=>{state.treeQuery=e.target.value;renderTree();});
 document.addEventListener("keydown",e=>{
+  if(e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&e.code==="KeyE"){
+    e.preventDefault(); shortcutEksporCSV(); return;
+  }
   if(e.key!=="Escape")return;
   /* Esc menutup menu tab tanpa menutup tab apa pun */
   if($("#ctx-menu").style.display==="block"){tutupMenuKonteks();return;}

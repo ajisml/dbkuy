@@ -4,7 +4,7 @@ package main
 // Sel NULL = null (*string). Slice selalu diinisialisasi non-nil oleh
 // backend supaya JSON-nya [] bukan null.
 
-const versiApp = "0.2.1"
+const versiApp = "0.2.2"
 
 type Connection struct {
 	ID            string `json:"id"`

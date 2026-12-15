@@ -6,12 +6,12 @@ SQLite**, dibuat dengan **Go + Wails** dan antarmuka berbahasa Indonesia.
 Fokusnya sederhana: alat harian untuk melihat skema, mengolah data, dan
 menjalankan SQL tanpa membawa runtime Java atau browser sendiri. Di Windows,
 DBKuy memakai Microsoft Edge WebView2 yang umumnya sudah tersedia. Release
-Windows v0.2.1 menyediakan installer sebesar **7.652.076 byte** dan
-`dbkuy.exe` portable sebesar **13.874.176 byte**.
+Windows v0.2.2 menyediakan installer sebesar **7.653.439 byte** dan
+`dbkuy.exe` portable sebesar **13.879.296 byte**.
 
 ## Unduh untuk Windows
 
-**[Unduh installer DBKuy v0.2.1](https://github.com/ajisml/dbkuy/releases/latest/download/DBKuy-0.2.1-amd64-installer.exe)**
+**[Unduh installer DBKuy v0.2.2](https://github.com/ajisml/dbkuy/releases/latest/download/DBKuy-0.2.2-amd64-installer.exe)**
 — Windows 64-bit, dipasang per pengguna tanpa hak admin. Installer membuat
 shortcut Desktop dan Start Menu, mendaftarkan uninstaller, serta memeriksa
 Microsoft Edge WebView2 Runtime dan memasangnya bila belum tersedia. Bila
@@ -24,10 +24,10 @@ lalu klik dua kali untuk menjalankan tanpa proses instalasi. Versi portable
 membutuhkan WebView2 yang sudah terpasang, yang umumnya tersedia di Windows
 10 dan 11.
 
-v0.2.1 memperbaiki jalur startup Windows dengan folder data WebView2 khusus,
-log startup bertahap, dan pesan error yang terlihat bila aplikasi gagal
-dimulai. Bila DBKuy tetap gagal dibuka, periksa
-`%AppData%\DBKuy\dbkuy.log`.
+v0.2.2 menambahkan shortcut **Ctrl+E** untuk ekspor CSV dan menu bantuan
+**Shortcut**. Jalur startup Windows memakai folder data WebView2 khusus, log
+startup bertahap, dan pesan error yang terlihat bila aplikasi gagal dimulai.
+Bila DBKuy tetap gagal dibuka, periksa `%AppData%\DBKuy\dbkuy.log`.
 
 File release belum ditandatangani dengan sertifikat code signing, jadi Windows
 SmartScreen mungkin menampilkan peringatan saat pertama kali dibuka. Checksum
@@ -56,7 +56,7 @@ SHA-256 tersedia di halaman release untuk memeriksa file yang diunduh.
 - **Autocomplete dari skema asli** — tabel, kolom, alias, tipe data, dan
   saran relasi foreign key dibaca dari database yang sedang terhubung.
 
-## Fitur v0.2.1
+## Fitur v0.2.2
 
 ### Koneksi dan penjelajahan skema
 
@@ -88,6 +88,10 @@ SHA-256 tersedia di halaman release untuk memeriksa file yang diunduh.
   berjalan dalam satu transaksi: satu kegagalan membatalkan seluruhnya.
 - Ekspor CSV, JSON, dan SQL `INSERT`, termasuk data tabel yang sedang
   terfilter dan baris terpilih.
+- **Ctrl+E** mengekspor CSV konteks aktif: di data tabel semua baris yang
+  cocok filter aktif dari server, di tab Query hasil query sukses terakhir.
+  Bila belum ada yang bisa diekspor, DBKuy menampilkan pemberitahuan. Menu
+  **Shortcut** di bagian atas aplikasi mendaftar shortcut yang tersedia.
 
 ### SQL editor
 
@@ -140,7 +144,7 @@ script tersimpan—berada di `%AppData%\DBKuy\`.
 
 ## Build dari source
 
-Versi yang dipakai untuk v0.2.1:
+Versi yang dipakai untuk v0.2.2:
 
 - Go **1.22.12** (`go.mod` menyatakan Go 1.22.0 dan toolchain 1.22.12).
 - Wails **v2.10.2**.
@@ -172,7 +176,7 @@ unduh Evergreen Bootstrapper resmi dari
 ./build/windows/installer/build-installer.sh
 ```
 
-Skrip memeriksa hash bootstrapper yang dipakai release v0.2.1. Bila memakai
+Skrip memeriksa hash bootstrapper yang dipakai release v0.2.2. Bila memakai
 bootstrapper yang lebih baru, verifikasi penerbitnya lalu perbarui hash di
 skrip secara sadar. Hasil build berada di `build/bin/`. Untuk Linux dengan WebKitGTK 4.1, build
 yang diuji memakai:
@@ -200,9 +204,9 @@ server produksi atau server bersama.
 
 DBKuy masih tahap awal dan belum teruji luas.
 
-- Windows adalah target utama, tetapi v0.2.1 **belum teruji luas di
+- Windows adalah target utama, tetapi v0.2.2 **belum teruji luas di
   Windows/WebView2 asli**. Laporan awal menunjukkan v0.2.0 dapat tertutup
-  tanpa pesan saat startup; v0.2.1 memakai folder data WebView2 khusus,
+  tanpa pesan saat startup; sejak v0.2.1 DBKuy memakai folder data WebView2 khusus,
   mencatat startup bertahap ke `%AppData%\DBKuy\dbkuy.log`, dan menampilkan
   error fatal, tetapi validasi installer, Credential Manager, dan dialog
   file di mesin Windows asli masih diperlukan. GUI sebelumnya diverifikasi
@@ -227,7 +231,7 @@ DBKuy masih tahap awal dan belum teruji luas.
 
 ## Roadmap
 
-- Validasi v0.2.1 di Windows/WebView2 asli, termasuk installer, Credential
+- Validasi v0.2.2 di Windows/WebView2 asli, termasuk installer, Credential
   Manager, dan dialog file.
 - SSH tunnel untuk server MySQL yang tidak dibuka langsung ke internet.
 - PostgreSQL sebagai adapter database berikutnya.
