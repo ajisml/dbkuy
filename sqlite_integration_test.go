@@ -206,13 +206,24 @@ func TestIntegrasiSQLite(t *testing.T) {
 		strings.Contains(string(isi), `"password"`) {
 		t.Fatalf("password bocor ke connections.json: %s", isi)
 	}
-	// Ekspor: isi CSV/JSON (dialog asli butuh jendela, tidak diuji di sini).
+	// Ekspor baris termuat: CSV/JSON streaming ke file (dialog asli
+	// butuh jendela, tidak diuji di sini).
 	satu := "a,b"
-	csvB, _ := isiCSV(ExportRequest{Columns: []string{"x", "y"}, Rows: [][]*string{{&satu, nil}}})
+	pathCSV := filepath.Join(dir, "ekspor.csv")
+	if _, err := a.tulisBarisTermuat(ExportRequest{Format: "csv",
+		Columns: []string{"x", "y"}, Rows: [][]*string{{&satu, nil}}}, pathCSV); err != nil {
+		t.Fatal(err)
+	}
+	csvB, _ := os.ReadFile(pathCSV)
 	if !strings.Contains(string(csvB), `"a,b",`) {
 		t.Fatalf("csv: %q", csvB)
 	}
-	jsonB, _ := isiJSON(ExportRequest{Columns: []string{"x", "y"}, Rows: [][]*string{{&satu, nil}}})
+	pathJSON := filepath.Join(dir, "ekspor.json")
+	if _, err := a.tulisBarisTermuat(ExportRequest{Format: "json",
+		Columns: []string{"x", "y"}, Rows: [][]*string{{&satu, nil}}}, pathJSON); err != nil {
+		t.Fatal(err)
+	}
+	jsonB, _ := os.ReadFile(pathJSON)
 	if !strings.Contains(string(jsonB), `"y": null`) {
 		t.Fatalf("json: %q", jsonB)
 	}

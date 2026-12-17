@@ -184,16 +184,18 @@ func TestFiturMySQLV02(t *testing.T) {
 		t.Fatal("nama objek liar harus ditolak")
 	}
 
-	// Ekspor tabel terfilter + roundtrip escaping MySQL asli.
-	ekspor, err := a.bacaEksporTabel(ExportTableRequest{ConnID: c.ID, Database: namaDB,
+	// Ekspor tabel terfilter streaming + roundtrip escaping MySQL asli.
+	pathEkspor := filepath.Join(t.TempDir(), "produk.sql")
+	ekspor, err := a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Database: namaDB,
 		Table: "produk", Format: "sql", SortColumn: "id",
-		Filters: []TableFilter{{"kategori_id", "eq", "2"}}})
-	if err != nil || len(ekspor.Rows) != 3 {
-		t.Fatalf("ekspor terfilter: %d %v", len(ekspor.Rows), err)
+		Filters: []TableFilter{{"kategori_id", "eq", "2"}}}, pathEkspor)
+	if err != nil || ekspor.Rows != 3 {
+		t.Fatalf("ekspor terfilter: %+v %v", ekspor, err)
 	}
-	if isi, _ := a.isiEkspor(ekspor); !strings.Contains(string(isi), "INSERT INTO `produk`") ||
-		!strings.Contains(string(isi), "12000.00") {
-		t.Fatalf("isi ekspor SQL:\n%s", isi)
+	isiB, _ := os.ReadFile(pathEkspor)
+	if !strings.Contains(string(isiB), "INSERT INTO `produk`") ||
+		!strings.Contains(string(isiB), "12000.00") {
+		t.Fatalf("isi ekspor SQL:\n%s", isiB)
 	}
 	harusJalan(t, a, c.ID, namaDB, `CREATE TABLE salinan (
 		id INT, nama VARCHAR(200), harga DECIMAL(12,2), kode VARCHAR(20),

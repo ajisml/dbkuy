@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Build installer NSIS DBKuy 0.2.2 dari exe Windows yang SUDAH jadi.
+# Build installer NSIS DBKuy 0.2.3 dari exe Windows yang SUDAH jadi.
 #
 # Pemakaian:
 #   ./build-installer.sh [path-ke-dbkuy.exe]
 # Bawaan exe: ../../bin/dbkuy.exe (build/bin/dbkuy.exe).
-# Hasil:      ../../bin/DBKuy-0.2.2-amd64-installer.exe
+# Hasil:      ../../bin/DBKuy-0.2.3-amd64-installer.exe
 #
 # Sengaja makensis langsung, BUKAN `wails build -nsis`: exe dibangun
 # terpisah, dan project.nsi di folder ini adalah skrip yang dirawat
-# (per-user, cek proses, WebView2 terverifikasi). Release v0.2.2
+# (per-user, cek proses, WebView2 terverifikasi). Release v0.2.3
 # dibangun dengan NSIS 3.09. Secara bawaan makensis dicari di PATH;
 # lokasi lain dapat diberikan lewat MAKENSIS dan, bila perlu, NSISDIR.
 set -euo pipefail
@@ -22,7 +22,7 @@ if [ -n "${NSISDIR:-}" ]; then export NSISDIR; fi
 # Binary bootstrapper Microsoft tidak disimpan di repo. Unduh Evergreen
 # Bootstrapper resmi dari https://developer.microsoft.com/microsoft-edge/webview2/
 # lalu letakkan sebagai tmp/MicrosoftEdgeWebview2Setup.exe. Hash di bawah
-# adalah file yang dipakai release v0.2.2 dan dikunci supaya file yang
+# adalah file yang dipakai release v0.2.3 dan dikunci supaya file yang
 # tertanam tidak berganti diam-diam; bila memakai bootstrapper yang lebih
 # baru, verifikasi penerbitnya lalu perbarui hash ini secara sadar.
 BOOTSTRAPPER="$SCRIPT_DIR/tmp/MicrosoftEdgeWebview2Setup.exe"
@@ -44,6 +44,6 @@ sha256sum "$EXE"
 cd "$SCRIPT_DIR"
 "$MAKENSIS" -DARG_WAILS_AMD64_BINARY="$EXE" project.nsi
 
-OUT="$APP_DIR/build/bin/DBKuy-0.2.2-amd64-installer.exe"
+OUT="$APP_DIR/build/bin/DBKuy-0.2.3-amd64-installer.exe"
 echo "installer: $OUT ($(stat -c %s "$OUT") byte)"
 sha256sum "$OUT"

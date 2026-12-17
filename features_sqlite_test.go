@@ -229,37 +229,50 @@ func TestFiturSQLiteV02(t *testing.T) {
 		t.Fatal("nama objek liar harus ditolak")
 	}
 
-	// Ekspor tabel penuh dengan filter (logika tanpa dialog).
-	ekspor, err := a.bacaEksporTabel(ExportTableRequest{ConnID: c.ID, Database: "main",
+	// Ekspor tabel penuh dengan filter, streaming ke file (tanpa dialog).
+	pathSQL := filepath.Join(dir, "produk.sql")
+	ekspor, err := a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Database: "main",
 		Table: "produk", Format: "sql", SortColumn: "id",
-		Filters: []TableFilter{{"kategori_id", "eq", "2"}}})
-	if err != nil || len(ekspor.Rows) != 3 {
-		t.Fatalf("ekspor terfilter: %d baris %v", len(ekspor.Rows), err)
+		Filters: []TableFilter{{"kategori_id", "eq", "2"}}}, pathSQL)
+	if err != nil || ekspor.Rows != 3 {
+		t.Fatalf("ekspor terfilter: %+v %v", ekspor, err)
 	}
-	isi, err := a.isiEkspor(ekspor)
-	if err != nil || !strings.Contains(string(isi), `INSERT INTO "produk"`) ||
-		!strings.Contains(string(isi), `(3, 'a_b', 2, 12000, 3, NULL)`) {
-		t.Fatalf("isi ekspor SQL:\n%s %v", isi, err)
+	isiB, _ := os.ReadFile(pathSQL)
+	isi := string(isiB)
+	if !strings.Contains(isi, `INSERT INTO "produk"`) ||
+		!strings.Contains(isi, `(3, 'a_b', 2, 12000, 3, NULL)`) {
+		t.Fatalf("isi ekspor SQL:\n%s", isi)
 	}
-	ekspor.Format = "csv"
-	if isi, _ = a.isiEkspor(ekspor); !strings.Contains(string(isi), "a_b") {
-		t.Fatalf("isi ekspor CSV: %s", isi)
+	pathCSV := filepath.Join(dir, "produk.csv")
+	if ekspor, err = a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Database: "main",
+		Table: "produk", Format: "csv",
+		Filters: []TableFilter{{"kategori_id", "eq", "2"}}}, pathCSV); err != nil || ekspor.Rows != 3 {
+		t.Fatalf("ekspor CSV terfilter: %+v %v", ekspor, err)
 	}
-	ekspor.Format = "json"
-	if isi, _ = a.isiEkspor(ekspor); !strings.Contains(string(isi), `"nama": "a_b"`) {
-		t.Fatalf("isi ekspor JSON: %s", isi)
+	if isiB, _ = os.ReadFile(pathCSV); !strings.Contains(string(isiB), "a_b") {
+		t.Fatalf("isi ekspor CSV: %s", isiB)
 	}
-	// Batas 50.000: error jelas, bukan potong diam-diam.
+	pathJSON := filepath.Join(dir, "produk.json")
+	if _, err = a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Database: "main",
+		Table: "produk", Format: "json",
+		Filters: []TableFilter{{"kategori_id", "eq", "2"}}}, pathJSON); err != nil {
+		t.Fatal(err)
+	}
+	if isiB, _ = os.ReadFile(pathJSON); !strings.Contains(string(isiB), `"nama": "a_b"`) {
+		t.Fatalf("isi ekspor JSON: %s", isiB)
+	}
+	// Di atas batas lama 50.000 baris: sekarang semua ikut (streaming).
 	harusJalan(t, a, c.ID, "main", `CREATE TABLE besar (id INTEGER PRIMARY KEY, t TEXT);
 		WITH RECURSIVE x(n) AS (SELECT 1 UNION ALL SELECT n+1 FROM x WHERE n < 50001)
 		INSERT INTO besar SELECT n, 'x' FROM x;`)
-	if _, err := a.bacaEksporTabel(ExportTableRequest{ConnID: c.ID, Table: "besar", Format: "csv"}); err == nil ||
-		!strings.Contains(err.Error(), "50.000") {
-		t.Fatalf("batas ekspor: %v", err)
+	if ekspor, err = a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Table: "besar",
+		Format: "csv"}, filepath.Join(dir, "besar.csv")); err != nil || ekspor.Rows != 50001 {
+		t.Fatalf("ekspor 50001 baris: %+v %v", ekspor, err)
 	}
-	if e2, err := a.bacaEksporTabel(ExportTableRequest{ConnID: c.ID, Table: "besar", Format: "csv",
-		Filters: []TableFilter{{"id", "lte", "3"}}}); err != nil || len(e2.Rows) != 3 {
-		t.Fatalf("ekspor dipersempit filter: %d %v", len(e2.Rows), err)
+	if ekspor, err = a.eksporTabelKeFile(ExportTableRequest{ConnID: c.ID, Table: "besar",
+		Format: "csv", Filters: []TableFilter{{"id", "lte", "3"}}},
+		filepath.Join(dir, "besar3.csv")); err != nil || ekspor.Rows != 3 {
+		t.Fatalf("ekspor dipersempit filter: %+v %v", ekspor, err)
 	}
 
 	// BuildInsertSQL SQLite: escaping dibuktikan dengan menjalankan

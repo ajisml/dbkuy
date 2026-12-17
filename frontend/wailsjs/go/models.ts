@@ -465,6 +465,8 @@ export namespace main {
 	    error: string;
 	    truncated: boolean;
 	    isQuery: boolean;
+	    database: string;
+	    exportAll: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new StatementResult(source);
@@ -480,6 +482,8 @@ export namespace main {
 	        this.error = source["error"];
 	        this.truncated = source["truncated"];
 	        this.isQuery = source["isQuery"];
+	        this.database = source["database"];
+	        this.exportAll = source["exportAll"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -534,6 +538,30 @@ export namespace main {
 		    return a;
 		}
 	}
+	export class ExportQueryRequest {
+	    connId: string;
+	    database: string;
+	    statement: string;
+	    format: string;
+	    suggestedName: string;
+	    columns: string[];
+	    rows: string[][];
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportQueryRequest(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.connId = source["connId"];
+	        this.database = source["database"];
+	        this.statement = source["statement"];
+	        this.format = source["format"];
+	        this.suggestedName = source["suggestedName"];
+	        this.columns = source["columns"];
+	        this.rows = source["rows"];
+	    }
+	}
 	export class ExportRequest {
 	    format: string;
 	    suggestedName: string;
@@ -556,6 +584,22 @@ export namespace main {
 	        this.connId = source["connId"];
 	        this.table = source["table"];
 	        this.columnTypes = source["columnTypes"];
+	    }
+	}
+	export class ExportResult {
+	    path: string;
+	    rows: number;
+	    warning: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new ExportResult(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.path = source["path"];
+	        this.rows = source["rows"];
+	        this.warning = source["warning"];
 	    }
 	}
 	export class ExportTableRequest {

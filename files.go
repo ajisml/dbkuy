@@ -1,85 +1,17 @@
 package main
 
-// files.go — dialog file asli Wails + ekspor CSV/JSON/SQL.
+// files.go — dialog file asli Wails. Penulisan ekspor streaming ada
+// di export.go; di sini hanya dialog + simpan teks (ExportText).
 
 import (
-	"bytes"
-	"encoding/csv"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
+	"io"
 	"path/filepath"
 	"strings"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
-
-func isiCSV(req ExportRequest) ([]byte, error) {
-	var buf bytes.Buffer
-	buf.WriteString("\xef\xbb\xbf") // BOM supaya Excel membaca UTF-8 benar
-	w := csv.NewWriter(&buf)
-	if err := w.Write(req.Columns); err != nil {
-		return nil, err
-	}
-	for _, baris := range req.Rows {
-		sel := make([]string, len(req.Columns))
-		for i := range sel {
-			if i < len(baris) && baris[i] != nil {
-				sel[i] = *baris[i]
-			}
-		}
-		if err := w.Write(sel); err != nil {
-			return nil, err
-		}
-	}
-	w.Flush()
-	return buf.Bytes(), w.Error()
-}
-
-func isiJSON(req ExportRequest) ([]byte, error) {
-	var buf bytes.Buffer
-	buf.WriteString("[\n")
-	for r, baris := range req.Rows {
-		buf.WriteString("  {")
-		for i, kolom := range req.Columns {
-			if i > 0 {
-				buf.WriteString(", ")
-			}
-			k, _ := json.Marshal(kolom)
-			buf.Write(k)
-			buf.WriteString(": ")
-			if i < len(baris) && baris[i] != nil {
-				v, _ := json.Marshal(*baris[i])
-				buf.Write(v)
-			} else {
-				buf.WriteString("null")
-			}
-		}
-		buf.WriteString("}")
-		if r < len(req.Rows)-1 {
-			buf.WriteString(",")
-		}
-		buf.WriteString("\n")
-	}
-	buf.WriteString("]\n")
-	return buf.Bytes(), nil
-}
-
-// isiEkspor menyusun isi file ekspor data menurut formatnya.
-func (a *App) isiEkspor(req ExportRequest) ([]byte, error) {
-	switch strings.ToLower(strings.TrimSpace(req.Format)) {
-	case "csv":
-		return isiCSV(req)
-	case "json":
-		return isiJSON(req)
-	case "sql":
-		sqlText, err := a.BuildInsertSQL(req)
-		return []byte(sqlText), err
-	default:
-		return nil, fmt.Errorf("format ekspor %q belum didukung (csv, json, atau sql)", req.Format)
-	}
-}
 
 func filterUntukFormat(format string) runtime.FileFilter {
 	switch strings.ToLower(strings.TrimSpace(format)) {
@@ -114,38 +46,33 @@ func namaFileSaran(saran, bawaan, ext string, paksaExt bool) string {
 	return nama
 }
 
-// simpanLewatDialog membuka dialog simpan asli lalu menulis isi.
-// "" berarti dibatalkan pengguna.
-func (a *App) simpanLewatDialog(judul, nama string, filter runtime.FileFilter, isi []byte) (string, error) {
+// pilihPathSimpan membuka dialog simpan asli. "" = dibatalkan pengguna.
+// Ekspor membuka dialog ini SEBELUM query panjang berjalan.
+func (a *App) pilihPathSimpan(judul, nama string, filter runtime.FileFilter) (string, error) {
 	if a.ctx == nil {
 		return "", errors.New("jendela aplikasi belum siap")
 	}
-	path, err := runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
+	return runtime.SaveFileDialog(a.ctx, runtime.SaveDialogOptions{
 		Title: judul, DefaultFilename: nama,
 		Filters: []runtime.FileFilter{filter},
 	})
+}
+
+// simpanLewatDialog membuka dialog simpan asli lalu menulis isi secara
+// atomik (file sementara + rename). "" berarti dibatalkan pengguna.
+func (a *App) simpanLewatDialog(judul, nama string, filter runtime.FileFilter, isi []byte) (string, error) {
+	path, err := a.pilihPathSimpan(judul, nama, filter)
 	if err != nil || path == "" {
 		return "", err
 	}
-	if err := os.WriteFile(path, isi, 0o644); err != nil {
+	hasil, err := tulisFileAtomik(path, func(w io.Writer) (int64, string, error) {
+		_, err := w.Write(isi)
+		return 0, "", err
+	})
+	if err != nil {
 		return "", fmt.Errorf("gagal menulis %s: %w", path, err)
 	}
-	return path, nil
-}
-
-// ExportData membuka dialog simpan asli; "" berarti dibatalkan pengguna.
-func (a *App) ExportData(req ExportRequest) (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("jendela aplikasi belum siap")
-	}
-	format := strings.ToLower(strings.TrimSpace(req.Format))
-	isi, err := a.isiEkspor(req)
-	if err != nil {
-		return "", err
-	}
-	return a.simpanLewatDialog("Ekspor data",
-		namaFileSaran(req.SuggestedName, "dbkuy-ekspor", format, true),
-		filterUntukFormat(format), isi)
+	return hasil.Path, nil
 }
 
 // ChooseSQLiteFile: create=true dialog simpan (file baru), selain itu

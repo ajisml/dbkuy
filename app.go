@@ -39,6 +39,7 @@ type App struct {
 	theme       string
 	sessions    map[string]*session
 	memPassword map[string]string
+	eksporMu    sync.Mutex // satu ekspor streaming dalam satu waktu
 }
 
 func dirDataApp() string {

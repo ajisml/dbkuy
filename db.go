@@ -61,6 +61,14 @@ func (s *session) namaPenuh(database, tabel string) string {
 }
 
 func bukaDB(c Connection, password string) (*sql.DB, error) {
+	return bukaDBMode(c, password, false)
+}
+
+// bukaDBMode: ekspor=true membuka koneksi KHUSUS ekspor streaming.
+// MySQL ReadTimeout dimatikan (0) supaya stream panjang tidak dibunuh
+// batas baca 90 detik koneksi biasa — yang membatasi hanya konteks
+// ekspor 30 menit. Pool satu koneksi, tanpa batas umur.
+func bukaDBMode(c Connection, password string, ekspor bool) (*sql.DB, error) {
 	if c.Type == "mysql" {
 		cfg := mysql.NewConfig()
 		cfg.User = c.User
@@ -69,6 +77,9 @@ func bukaDB(c Connection, password string) (*sql.DB, error) {
 		cfg.Addr = net.JoinHostPort(c.Host, strconv.Itoa(c.Port))
 		cfg.Timeout = 10 * time.Second
 		cfg.ReadTimeout = 90 * time.Second
+		if ekspor {
+			cfg.ReadTimeout = 0
+		}
 		cfg.WriteTimeout = 30 * time.Second
 		cfg.ParseTime = false // tanggal/desimal apa adanya dari server
 		cfg.AllowNativePasswords = true
@@ -80,8 +91,12 @@ func bukaDB(c Connection, password string) (*sql.DB, error) {
 		if err != nil {
 			return nil, err
 		}
-		db.SetMaxOpenConns(4)
-		db.SetConnMaxLifetime(5 * time.Minute)
+		if ekspor {
+			db.SetMaxOpenConns(1)
+		} else {
+			db.SetMaxOpenConns(4)
+			db.SetConnMaxLifetime(5 * time.Minute)
+		}
 		return db, nil
 	}
 	// SQLite
@@ -832,11 +847,18 @@ func (a *App) ExecuteSQL(req ExecuteRequest) (ExecuteResponse, error) {
 	hasil := []StatementResult{}
 	galatPertama := ""
 	for _, st := range stmts {
-		r := jalankanSatu(conn, st)
+		r := jalankanSatu(conn, st, database)
 		hasil = append(hasil, r)
 		if r.Error != "" {
 			galatPertama = r.Error
 			break
+		}
+		// USE di tengah batch mengubah database efektif statement
+		// berikutnya (dan ekspor hasil sesudahnya).
+		if kata, idx := st.kataUtama(); kata == "USE" && s.conn.Type == "mysql" {
+			if nama := st.namaDi(idx + 1); nama != "" {
+				database = nama
+			}
 		}
 	}
 	a.catatRiwayat(HistoryItem{
@@ -855,9 +877,10 @@ func ringkas(s string) string {
 	return s
 }
 
-func jalankanSatu(conn *sql.Conn, st parsedStatement) (r StatementResult) {
+func jalankanSatu(conn *sql.Conn, st parsedStatement, database string) (r StatementResult) {
 	r = StatementResult{Statement: st.text, Columns: []ResultColumn{},
-		Rows: [][]*string{}, IsQuery: statementQuery(st)}
+		Rows: [][]*string{}, IsQuery: statementQuery(st), Database: database,
+		ExportAll: statementEksporUlangAman(st)}
 	ctx, batal := context.WithTimeout(context.Background(), timeoutQuery)
 	defer batal()
 	mulai := time.Now()

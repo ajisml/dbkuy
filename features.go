@@ -22,7 +22,6 @@ import (
 )
 
 const (
-	maksBarisEkspor   = 50000
 	maksTabelCari     = 200
 	timeoutCari       = 60 * time.Second
 	maksContohCari    = 3
@@ -31,7 +30,7 @@ const (
 	maksBarisCSV      = 100000
 	maksByteFileSQL   = 5 << 20 // buka .sql / script tersimpan
 	timeoutImporCSV   = 10 * time.Minute
-	timeoutEkspor     = 60 * time.Second
+	timeoutEkspor     = 30 * time.Minute // ekspor streaming semua baris
 	peringatanBlobSQL = "-- PERINGATAN: %d nilai BLOB tidak bisa dipulihkan dari tampilan DBKuy dan ditulis sebagai NULL.\n"
 )
 
@@ -293,27 +292,19 @@ var (
 	reBlobSQL  = regexp.MustCompile(`^<BLOB \d+ byte>$`)
 )
 
-// BuildInsertSQL menyusun INSERT per baris untuk pratinjau/salin/ekspor.
-// Angka hanya ditulis telanjang bila tipe kolom numerik DAN nilainya
-// benar-benar angka sah; selain itu string ter-escape (teks, tanggal,
-// angka di kolom teks). NULL = NULL. Placeholder "<BLOB n byte>" tidak
-// bisa dipulihkan: NULL + peringatan di kepala. Identifier (termasuk
-// nama tabel tujuan dari UI) selalu dikutip per dialek.
-func (a *App) BuildInsertSQL(req ExportRequest) (string, error) {
-	dialek, err := a.dialekUntuk(req.ConnID)
-	if err != nil {
-		return "", err
-	}
-	tabel := strings.TrimSpace(req.Table)
+// kepalaInsertSQL memvalidasi tabel/kolom tujuan dan menyusun awalan
+// INSERT. Dipakai pratinjau (BuildInsertSQL) dan penulis streaming.
+func kepalaInsertSQL(dialek, tabel string, columns []string) (string, error) {
+	tabel = strings.TrimSpace(tabel)
 	if tabel == "" {
 		return "", errors.New("nama tabel tujuan ekspor SQL belum diisi")
 	}
-	if len(req.Columns) == 0 {
+	if len(columns) == 0 {
 		return "", errors.New("tidak ada kolom untuk ekspor SQL")
 	}
 	terlihat := map[string]bool{}
-	kolom := make([]string, len(req.Columns))
-	for i, c := range req.Columns {
+	kolom := make([]string, len(columns))
+	for i, c := range columns {
 		if c == "" {
 			return "", errors.New("nama kolom ekspor SQL ada yang kosong")
 		}
@@ -323,128 +314,67 @@ func (a *App) BuildInsertSQL(req ExportRequest) (string, error) {
 		terlihat[strings.ToLower(c)] = true
 		kolom[i] = kutipDialek(dialek, c)
 	}
-	awal := "INSERT INTO " + kutipDialek(dialek, tabel) +
-		" (" + strings.Join(kolom, ", ") + ") VALUES ("
+	return "INSERT INTO " + kutipDialek(dialek, tabel) +
+		" (" + strings.Join(kolom, ", ") + ") VALUES (", nil
+}
+
+// barisInsertSQL menyusun satu INSERT; blob = jumlah placeholder BLOB
+// di baris ini (ditulis NULL, pemanggil yang memperingatkan).
+func barisInsertSQL(dialek, awal string, columns, columnTypes []string, baris []*string) (string, int) {
+	nilai := make([]string, len(columns))
+	blob := 0
+	for i := range columns {
+		var sel *string
+		if i < len(baris) {
+			sel = baris[i]
+		}
+		tipe := ""
+		if i < len(columnTypes) {
+			tipe = columnTypes[i]
+		}
+		switch {
+		case sel == nil:
+			nilai[i] = "NULL"
+		case reBlobSQL.MatchString(*sel):
+			blob++
+			nilai[i] = "NULL"
+		case tipeNumerik(tipe) && reAngkaSQL.MatchString(strings.TrimSpace(*sel)):
+			nilai[i] = strings.TrimSpace(*sel)
+		default:
+			nilai[i] = literalSQL(dialek, *sel)
+		}
+	}
+	return awal + strings.Join(nilai, ", ") + ");\n", blob
+}
+
+// BuildInsertSQL menyusun INSERT per baris untuk pratinjau/salin.
+// Angka hanya ditulis telanjang bila tipe kolom numerik DAN nilainya
+// benar-benar angka sah; selain itu string ter-escape (teks, tanggal,
+// angka di kolom teks). NULL = NULL. Placeholder "<BLOB n byte>" tidak
+// bisa dipulihkan: NULL + peringatan di kepala. Identifier (termasuk
+// nama tabel tujuan dari UI) selalu dikutip per dialek. Pratinjau ini
+// hanya untuk baris termuat; ekspor file SQL tabel di-stream backend
+// (export.go) tanpa batas baris.
+func (a *App) BuildInsertSQL(req ExportRequest) (string, error) {
+	dialek, err := a.dialekUntuk(req.ConnID)
+	if err != nil {
+		return "", err
+	}
+	awal, err := kepalaInsertSQL(dialek, req.Table, req.Columns)
+	if err != nil {
+		return "", err
+	}
 	var badan strings.Builder
 	blob := 0
 	for _, baris := range req.Rows {
-		nilai := make([]string, len(req.Columns))
-		for i := range req.Columns {
-			var sel *string
-			if i < len(baris) {
-				sel = baris[i]
-			}
-			tipe := ""
-			if i < len(req.ColumnTypes) {
-				tipe = req.ColumnTypes[i]
-			}
-			switch {
-			case sel == nil:
-				nilai[i] = "NULL"
-			case reBlobSQL.MatchString(*sel):
-				blob++
-				nilai[i] = "NULL"
-			case tipeNumerik(tipe) && reAngkaSQL.MatchString(strings.TrimSpace(*sel)):
-				nilai[i] = strings.TrimSpace(*sel)
-			default:
-				nilai[i] = literalSQL(dialek, *sel)
-			}
-		}
-		badan.WriteString(awal + strings.Join(nilai, ", ") + ");\n")
+		teks, b := barisInsertSQL(dialek, awal, req.Columns, req.ColumnTypes, baris)
+		blob += b
+		badan.WriteString(teks)
 	}
 	if blob > 0 {
 		return fmt.Sprintf(peringatanBlobSQL, blob) + badan.String(), nil
 	}
 	return badan.String(), nil
-}
-
-// bacaEksporTabel membaca ulang tabel/view dari DB dengan filter/sort
-// aktif (bukan halaman di layar). Dipisah dari dialog supaya bisa diuji
-// tanpa GUI. Lebih dari 50.000 baris = error, bukan potong diam-diam.
-func (a *App) bacaEksporTabel(req ExportTableRequest) (ExportRequest, error) {
-	format := strings.ToLower(strings.TrimSpace(req.Format))
-	if format != "csv" && format != "json" && format != "sql" {
-		return ExportRequest{}, fmt.Errorf("format ekspor %q belum didukung (csv, json, atau sql)", req.Format)
-	}
-	s, err := a.sesi(req.ConnID)
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	skema, err := ambilSkema(s, req.Database)
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	tabel, err := cariTabel(skema, req.Table)
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	if len(tabel.Columns) == 0 {
-		return ExportRequest{}, fmt.Errorf("tabel %s tidak punya kolom yang terbaca", tabel.Name)
-	}
-	where, args, err := buatWhere(s, tabel, req.Filters)
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	urut, err := urutanSQL(s, tabel, req.SortColumn, req.SortDir)
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	ctx, batal := context.WithTimeout(context.Background(), timeoutEkspor)
-	defer batal()
-	penuh := s.namaPenuh(skema.Database, tabel.Name)
-	terlaluBanyak := func(n int64) error {
-		return fmt.Errorf("tabel %s punya %d baris yang cocok, melebihi batas ekspor 50.000 baris — persempit filter dulu", tabel.Name, n)
-	}
-	var total int64
-	if err := s.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+penuh+where, args...).Scan(&total); err != nil {
-		return ExportRequest{}, fmt.Errorf("gagal menghitung baris %s: %w", tabel.Name, err)
-	}
-	if total > maksBarisEkspor {
-		return ExportRequest{}, terlaluBanyak(total)
-	}
-	namaKolom := make([]string, len(tabel.Columns))
-	tipeKolom := make([]string, len(tabel.Columns))
-	terkutip := make([]string, len(tabel.Columns))
-	for i, c := range tabel.Columns {
-		namaKolom[i], tipeKolom[i], terkutip[i] = c.Name, c.Type, s.kutip(c.Name)
-	}
-	// LIMIT maks+1: data yang tumbuh sesudah COUNT tetap ketahuan,
-	// tidak terpotong diam-diam di 50.000.
-	rows, err := s.db.QueryContext(ctx, "SELECT "+strings.Join(terkutip, ", ")+
-		" FROM "+penuh+where+urut+" LIMIT ?", append(args, maksBarisEkspor+1)...)
-	if err != nil {
-		return ExportRequest{}, fmt.Errorf("gagal membaca data %s: %w", tabel.Name, err)
-	}
-	data, _, err := bacaBaris(rows, maksBarisEkspor+1)
-	rows.Close()
-	if err != nil {
-		return ExportRequest{}, err
-	}
-	if len(data) > maksBarisEkspor {
-		return ExportRequest{}, terlaluBanyak(int64(len(data)))
-	}
-	return ExportRequest{Format: format, SuggestedName: tabel.Name,
-		Columns: namaKolom, Rows: data, ConnID: req.ConnID,
-		Table: tabel.Name, ColumnTypes: tipeKolom}, nil
-}
-
-// ExportTable mengekspor tabel penuh (dengan filter) lewat dialog
-// simpan asli; "" berarti dibatalkan pengguna.
-func (a *App) ExportTable(req ExportTableRequest) (string, error) {
-	if a.ctx == nil {
-		return "", errors.New("jendela aplikasi belum siap")
-	}
-	ekspor, err := a.bacaEksporTabel(req)
-	if err != nil {
-		return "", err
-	}
-	isi, err := a.isiEkspor(ekspor)
-	if err != nil {
-		return "", err
-	}
-	return a.simpanLewatDialog("Ekspor tabel "+ekspor.Table,
-		namaFileSaran(ekspor.SuggestedName, "dbkuy-ekspor", ekspor.Format, true),
-		filterUntukFormat(ekspor.Format), isi)
 }
 
 // GetColumnStats menghitung statistik satu kolom di server dengan

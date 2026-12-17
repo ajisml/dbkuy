@@ -46,6 +46,10 @@ export function ExportData(arg1) {
   return window['go']['main']['App']['ExportData'](arg1);
 }
 
+export function ExportQuery(arg1) {
+  return window['go']['main']['App']['ExportQuery'](arg1);
+}
+
 export function ExportTable(arg1) {
   return window['go']['main']['App']['ExportTable'](arg1);
 }

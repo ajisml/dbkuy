@@ -4,7 +4,7 @@ package main
 // Sel NULL = null (*string). Slice selalu diinisialisasi non-nil oleh
 // backend supaya JSON-nya [] bukan null.
 
-const versiApp = "0.2.2"
+const versiApp = "0.2.3"
 
 type Connection struct {
 	ID            string `json:"id"`
@@ -140,6 +140,12 @@ type StatementResult struct {
 	Error        string         `json:"error"`
 	Truncated    bool           `json:"truncated"`
 	IsQuery      bool           `json:"isQuery"`
+	// Database efektif saat statement ini jalan (mengikuti USE di
+	// batch yang sama). ExportAll: statement baca yang aman dijalankan
+	// ulang backend untuk ekspor SEMUA baris; false = ekspor hanya
+	// baris termuat (mis. INSERT ... RETURNING tidak diulang).
+	Database  string `json:"database"`
+	ExportAll bool   `json:"exportAll"`
 }
 
 type Danger struct {
@@ -224,7 +230,8 @@ type ExportRequest struct {
 }
 
 // ExportTableRequest: backend membaca ulang dari DB dengan filter/sort
-// yang sama (bukan halaman di layar), maks 50.000 baris.
+// yang sama (bukan halaman di layar) dan men-stream SEMUA baris yang
+// cocok ke file (csv/json/sql, tanpa batas jumlah baris).
 type ExportTableRequest struct {
 	ConnID     string        `json:"connId"`
 	Database   string        `json:"database"`
@@ -233,6 +240,29 @@ type ExportTableRequest struct {
 	Filters    []TableFilter `json:"filters"`
 	SortColumn string        `json:"sortColumn"`
 	SortDir    string        `json:"sortDir"`
+}
+
+// ExportResult hasil ekspor streaming. Path "" = dialog dibatalkan.
+// Warning terisi bila yang diekspor hanya baris termuat (statement
+// tulis RETURNING tidak dijalankan ulang).
+type ExportResult struct {
+	Path    string `json:"path"`
+	Rows    int64  `json:"rows"`
+	Warning string `json:"warning"`
+}
+
+// ExportQueryRequest: ekspor hasil satu statement query. Statement
+// baca dijalankan ulang backend di koneksi/database yang sama dan
+// di-stream semua barisnya; Rows/Columns hanya dipakai sebagai
+// cadangan baris termuat untuk statement yang tidak aman diulang.
+type ExportQueryRequest struct {
+	ConnID        string      `json:"connId"`
+	Database      string      `json:"database"`
+	Statement     string      `json:"statement"`
+	Format        string      `json:"format"` // "csv" | "json"
+	SuggestedName string      `json:"suggestedName"`
+	Columns       []string    `json:"columns"`
+	Rows          [][]*string `json:"rows"`
 }
 
 type ColumnStatsRequest struct {

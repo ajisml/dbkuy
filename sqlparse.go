@@ -587,3 +587,65 @@ func statementQuery(s parsedStatement) bool {
 	}
 	return false
 }
+
+// statementEksporUlangAman: bolehkah statement ini dijalankan ULANG
+// otomatis oleh ekspor untuk mengambil semua baris? Hanya bacaan murni.
+// Daftar-izin ketat; ragu = false (ekspor jatuh ke baris termuat +
+// peringatan, tidak pernah mengubah data dua kali). Yang ditolak walau
+// mengembalikan baris: INSERT/UPDATE/DELETE/REPLACE ... RETURNING,
+// SELECT ... INTO (OUTFILE/DUMPFILE/@variabel/tabel), SELECT ... FOR
+// UPDATE / LOCK IN SHARE MODE (mengunci), penugasan @x := ..., variabel
+// pengguna @x (nilainya dari sesi lama tidak ikut ke koneksi ekspor),
+// fungsi berefek samping (GET_LOCK dkk), dan EXPLAIN ANALYZE (di MySQL
+// benar-benar mengeksekusi statement di dalamnya).
+func statementEksporUlangAman(s parsedStatement) bool {
+	kata, idx := s.kataUtama()
+	switch kata {
+	case "SELECT", "VALUES", "TABLE", "SHOW", "DESCRIBE", "DESC":
+	case "EXPLAIN":
+		for j := idx + 1; j < len(s.tokens) && j <= idx+2; j++ {
+			if s.tokens[j].kind == tokWord && s.tokens[j].val == "ANALYZE" {
+				return false
+			}
+		}
+	case "PRAGMA":
+		if !s.pragmaBaca(idx) {
+			return false
+		}
+	default:
+		return false
+	}
+	if statementTulis(s) && kata != "TABLE" && kata != "VALUES" {
+		return false
+	}
+	for j, t := range s.tokens {
+		if t.kind == tokSymbol && t.val == "@" {
+			// @@variabel sistem juga ditolak: arah aman, jatuh ke
+			// baris termuat saja.
+			return false
+		}
+		if t.kind != tokWord {
+			continue
+		}
+		switch t.val {
+		case "INSERT", "UPDATE", "DELETE", "REPLACE", "DROP", "TRUNCATE",
+			"CREATE", "ALTER", "GRANT", "REVOKE", "INTO", "OUTFILE",
+			"DUMPFILE", "GET_LOCK", "RELEASE_LOCK", "IS_FREE_LOCK",
+			"IS_USED_LOCK", "LOAD_FILE", "BENCHMARK":
+			return false
+		case "FOR":
+			// SELECT ... FOR UPDATE / FOR SHARE mengunci baris.
+			if j+1 < len(s.tokens) && s.tokens[j+1].kind == tokWord &&
+				(s.tokens[j+1].val == "UPDATE" || s.tokens[j+1].val == "SHARE" ||
+					s.tokens[j+1].val == "NO") {
+				return false
+			}
+		case "LOCK":
+			if j+2 < len(s.tokens) && s.tokens[j+1].kind == tokWord &&
+				s.tokens[j+1].val == "IN" {
+				return false
+			}
+		}
+	}
+	return true
+}

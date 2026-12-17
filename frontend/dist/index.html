@@ -594,9 +594,36 @@ const tkey=(connId,db,tbl)=>connId+"\u0000"+db+"\u0000"+tbl;
 const typeLabel=c=>c&&c.type==="sqlite"?"SQLite":"MySQL";
 const connSub=c=>c.type==="sqlite"?(c.file||""):`${c.host||"localhost"}:${c.port||3306}`;
 
-function toast(msg){
+function toast(msg,ms=3000){
   const t=$("#toast"); t.innerHTML=ic("check")+`<span>${esc(msg)}</span>`;
-  t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),3000);
+  t.classList.add("show"); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove("show"),ms);
+}
+function sembunyiToast(){const t=$("#toast");clearTimeout(t._h);t.classList.remove("show");}
+
+/* Ekspor streaming semua baris: satu dalam satu waktu, toast menetap
+   selama dialog+stream berjalan, progress dari backend berkala. */
+let eksporBerjalan=false,progressTerdaftar=false;
+function daftarProgressEkspor(){
+  if(progressTerdaftar)return; progressTerdaftar=true;
+  const rt=window.runtime;
+  if(rt&&typeof rt.EventsOn==="function")
+    rt.EventsOn("dbkuy:export-progress",d=>{
+      if(eksporBerjalan&&d)toast("Sedang mengekspor… "+fmtN(d.rows||0)+" baris",60000);});
+}
+async function jalankanEksporUI(judulError,fn){
+  if(eksporBerjalan)return toast("Ekspor masih berjalan, tunggu sampai selesai");
+  eksporBerjalan=true; daftarProgressEkspor();
+  toast("Pilih lokasi file, lalu ekspor semua baris berjalan — jangan tutup aplikasi",120000);
+  try{
+    const hasil=await fn();
+    if(!hasil||!hasil.path){sembunyiToast();return hasil;}
+    if(hasil.warning)
+      showError("Ekspor selesai dengan peringatan",
+        hasil.warning+"\n"+fmtN(hasil.rows||0)+" baris diekspor ke "+hasil.path);
+    else toast(fmtN(hasil.rows||0)+" baris diekspor ke "+hasil.path,6000);
+    return hasil;
+  }catch(e){sembunyiToast();showError(judulError,errMsg(e));}
+  finally{eksporBerjalan=false;}
 }
 
 /* ================= modal ================= */
@@ -1737,7 +1764,7 @@ function renderResults(t){
     let meta;
     if(r.error)meta=`<span class="bad">Gagal</span> · ${fmtN(r.durationMs||0)} ms`;
     else if(r.isQuery)meta=`<b>${fmtN(rows.length)} baris</b> · ${fmtN(r.durationMs||0)} ms`
-      +(r.truncated?` · <span style="color:var(--amber);font-weight:650">dipotong di 5.000 baris pertama — tambahkan LIMIT/WHERE untuk sisanya</span>`:"");
+      +(r.truncated?` · <span style="color:var(--amber);font-weight:650">tampilan dibatasi 5.000 baris pertama supaya ringan — ${r.exportAll===false?"statement ini tidak dijalankan ulang demi keamanan, ekspor hanya baris termuat":"ekspor CSV/JSON mengambil SEMUA baris hasil query"}</span>`:"");
     else meta=`<b>${fmtN(r.rowsAffected||0)} baris berubah</b> · ${fmtN(r.durationMs||0)} ms`;
     return `<div class="result-item" data-result="${n}">
       <div class="pane-head">
@@ -1745,14 +1772,14 @@ function renderResults(t){
         <span class="meta">${meta}</span>
         <span class="stmt" title="${esc(r.statement||"")}">${esc((r.statement||"").replace(/\s+/g," "))}</span>
         <div class="sp"></div>
-        ${!r.error&&r.isQuery?`<button class="btn sm ghost" data-export="csv" data-n="${n}" title="${n===csvTerakhir?"Ekspor hasil ini ke CSV (Ctrl+E)":"Ekspor hasil ini ke CSV. Ctrl+E mengekspor hasil query sukses terakhir"}">${ic("download")}CSV</button>
-        <button class="btn sm ghost" data-export="json" data-n="${n}">${ic("download")}JSON</button>
-        <button class="btn sm ghost" data-sql-result="${n}" ${rows.length?"":"disabled"} title="${rows.length?"Buat SQL INSERT dari hasil ini":"Tidak ada baris untuk dibuatkan SQL INSERT"}">${ic("code")}SQL</button>`:""}
+        ${!r.error&&r.isQuery?`<button class="btn sm ghost" data-export="csv" data-n="${n}" title="${r.exportAll===false?"Ekspor baris termuat ke CSV — statement ini tidak dijalankan ulang demi keamanan":"Ekspor SEMUA baris hasil query ini ke CSV (query dijalankan ulang saat ekspor, data terbaru)"}${n===csvTerakhir?" (Ctrl+E)":". Ctrl+E mengekspor hasil query sukses terakhir"}">${ic("download")}CSV</button>
+        <button class="btn sm ghost" data-export="json" data-n="${n}" title="${r.exportAll===false?"Ekspor baris termuat ke JSON — statement ini tidak dijalankan ulang demi keamanan":"Ekspor SEMUA baris hasil query ini ke JSON (query dijalankan ulang saat ekspor, data terbaru)"}">${ic("download")}JSON</button>
+        <button class="btn sm ghost" data-sql-result="${n}" ${rows.length?"":"disabled"} title="${rows.length?"Buat SQL INSERT dari baris yang termuat di layar":"Tidak ada baris untuk dibuatkan SQL INSERT"}">${ic("code")}SQL</button>`:""}
       </div>
       ${r.error?`<div class="err-box" style="margin-top:0">${esc(r.error)}</div>`
         :r.isQuery?(rows.length
             ?`<div class="grid-wrap">${gridHasilHTML(cols,tampil)}</div>
-              ${semua?"":`<div class="pane-head"><span class="meta">Menampilkan ${fmtN(BATAS_TAMPIL)} dari ${fmtN(rows.length)} baris supaya aplikasi tetap ringan. Ekspor tetap berisi semuanya.</span>
+              ${semua?"":`<div class="pane-head"><span class="meta">Menampilkan ${fmtN(BATAS_TAMPIL)} dari ${fmtN(rows.length)} baris termuat supaya aplikasi tetap ringan. Ekspor CSV/JSON mengambil semua baris hasil query; SQL INSERT hanya baris termuat.</span>
                 <button class="btn sm" data-showall="${n}">Tampilkan semua</button></div>`}`
             :`<div class="empty">Query jalan, tidak ada baris yang cocok.</div>`)
         :""}
@@ -1760,19 +1787,22 @@ function renderResults(t){
   }).join("");
   $$("#result-zone [data-export]").forEach(b=>b.onclick=()=>{
     const r=t.results[+b.dataset.n];
-    exportData(b.dataset.export,"hasil-query",(r.columns||[]).map(c=>c.name),r.rows||[]);});
+    exportQueryResult(t,r,b.dataset.export);});
   $$("#result-zone [data-sql-result]").forEach(b=>b.onclick=()=>{
     const r=t.results[+b.dataset.sqlResult];
     mintaTabelTujuan(t,r);});
   $$("#result-zone [data-showall]").forEach(b=>b.onclick=()=>{
     t.showAll[+b.dataset.showall]=true; renderResults(t);});
 }
-async function exportData(format,nama,columns,rows){
-  try{
-    const path=await appCall("ExportData",
-      {format,suggestedName:nama+"."+format,columns,rows});
-    if(path)toast("Tersimpan ke "+path);
-  }catch(e){showError("Ekspor gagal",errMsg(e));}
+/* Ekspor hasil query: backend menjalankan ulang statement baca dan
+   men-stream SEMUA barisnya; baris termuat hanya dikirim sebagai
+   cadangan untuk statement yang tidak aman diulang. */
+function exportQueryResult(t,r,format){
+  return jalankanEksporUI("Ekspor hasil query gagal",()=>appCall("ExportQuery",{
+    connId:t.connId,database:r.database||t.db||"",statement:r.statement||"",
+    format,suggestedName:"hasil-query."+format,
+    columns:(r.columns||[]).map(c=>c.name),
+    rows:r.exportAll?[]:(r.rows||[])}));
 }
 
 /* ================= riwayat query ================= */
@@ -1970,10 +2000,10 @@ function renderData(t){
       <button class="btn sm" id="tbl-import" ${writable?"":"disabled"}
         title="${esc(alasanTulis||"Impor CSV ke tabel ini (maks 20 MB / 100.000 baris)")}">${ic("upload")}Impor CSV</button>
       <div class="sp"></div>
-      <span class="lbl">Ekspor tabel${t.filters.length?" terfilter":""} (maks 50.000 baris)</span>
-      <button class="btn sm ghost" id="tbl-csv" title="Ekspor semua baris yang cocok filter ke CSV, bukan hanya halaman ini (Ctrl+E)">${ic("download")}CSV</button>
-      <button class="btn sm ghost" id="tbl-json" title="Ekspor semua baris yang cocok filter, bukan hanya halaman ini">${ic("download")}JSON</button>
-      <button class="btn sm ghost" id="tbl-sql" title="Ekspor INSERT semua baris yang cocok filter">${ic("download")}SQL</button>
+      <span class="lbl">Ekspor tabel${t.filters.length?" terfilter":""} (semua baris)</span>
+      <button class="btn sm ghost" id="tbl-csv" title="Ekspor SEMUA baris yang cocok filter ke CSV, bukan hanya halaman ini (Ctrl+E)">${ic("download")}CSV</button>
+      <button class="btn sm ghost" id="tbl-json" title="Ekspor SEMUA baris yang cocok filter ke JSON, bukan hanya halaman ini">${ic("download")}JSON</button>
+      <button class="btn sm ghost" id="tbl-sql" title="Ekspor INSERT SEMUA baris yang cocok filter">${ic("download")}SQL</button>
     </div>
     <div class="grid-wrap" id="data-grid">${rows.length||t.inserts.length?gridDataHTML(t,cols,rows,editable,awal,writable)
       :`<div class="empty">${t.filters.length?"Tidak ada baris yang cocok dengan filter aktif.":"Tabel ini masih kosong."}</div>`}</div>`;
@@ -2454,20 +2484,15 @@ async function showInsertSQL(req){
       <button class="btn" id="insert-sql-export">${ic("download")}Ekspor .sql</button>
       <button class="btn primary" id="insert-sql-copy">${ic("copy")}Salin</button></div>`,{cls:"wide"});
   $("#insert-sql-copy").onclick=()=>salinTeks(sql||"","SQL INSERT disalin");
-  $("#insert-sql-export").onclick=async ()=>{
-    try{
-      const path=await appCall("ExportData",{format:"sql",
-        suggestedName:(req.table||"data")+".sql",connId:req.connId||"",table:req.table,
-        columns:req.columns,columnTypes:req.columnTypes||[],rows:req.rows});
-      if(path)toast("Tersimpan ke "+path);
-    }catch(e){showError("Ekspor SQL gagal",errMsg(e));}};
+  $("#insert-sql-export").onclick=()=>jalankanEksporUI("Ekspor SQL gagal",
+    ()=>appCall("ExportData",{format:"sql",
+      suggestedName:(req.table||"data")+".sql",connId:req.connId||"",table:req.table,
+      columns:req.columns,columnTypes:req.columnTypes||[],rows:req.rows}));
 }
-async function exportTable(t,format){
-  try{
-    const path=await appCall("ExportTable",{connId:t.connId,database:t.db,table:t.table,
-      format,filters:t.filters||[],sortColumn:t.sortColumn||"",sortDir:t.sortDir||""});
-    if(path)toast("Tersimpan ke "+path);
-  }catch(e){showError("Ekspor tabel gagal",errMsg(e));}
+function exportTable(t,format){
+  return jalankanEksporUI("Ekspor tabel gagal",()=>appCall("ExportTable",
+    {connId:t.connId,database:t.db,table:t.table,format,
+     filters:t.filters||[],sortColumn:t.sortColumn||"",sortDir:t.sortDir||""}));
 }
 async function showColumnStats(t,column){
   showModal(`<div class="m-head"><h2>Statistik kolom ${esc(column)}</h2>
@@ -3045,7 +3070,7 @@ function mintaTabelTujuan(t,r){
   const tebakan=m?m[1]:"hasil_query";
   showModal(`<div class="m-head"><h2>SQL INSERT dari hasil query</h2>
       <button class="iconbtn" data-close-modal>${ic("x")}</button></div>
-    <div class="m-sub">${fmtN((r.rows||[]).length)} baris hasil. Nama tabel tujuan di bawah ini
+    <div class="m-sub">${fmtN((r.rows||[]).length)} baris termuat di layar${r.truncated?" (tampilan dibatasi 5.000; untuk semua baris pakai ekspor CSV/JSON)":""}. Nama tabel tujuan di bawah ini
       ${m?"ditebak dari FROM query-nya":"belum diketahui dari query-nya"} — ganti kalau tujuannya tabel lain.
       Belum ada yang dijalankan.</div>
     <div class="m-body"><div class="field" style="margin:0"><label>Nama tabel tujuan</label>
@@ -3077,7 +3102,7 @@ function openShortcuts(){
     <div class="m-sub">Shortcut yang memang tersedia di DBKuy.</div>
     <div class="m-body"><div class="shortcut-list">
       ${baris("<kbd>Ctrl</kbd> + <kbd>E</kbd>",
-        "<b>Ekspor CSV.</b> Di data tabel: semua baris yang cocok filter aktif. Di tab Query: hasil query sukses terakhir. Tidak jalan saat jendela dialog, edit sel, atau kotak isian biasa sedang aktif.")}
+        "<b>Ekspor CSV semua baris.</b> Di data tabel: semua baris yang cocok filter aktif. Di tab Query: semua baris hasil query sukses terakhir (tampilan tetap dibatasi 5.000). Tidak jalan saat jendela dialog, edit sel, atau kotak isian biasa sedang aktif.")}
       ${baris("<kbd>Ctrl</kbd> + <kbd>Enter</kbd>","<b>Jalankan query</b> dari editor SQL.")}
       ${baris("<kbd>Ctrl</kbd> + <kbd>Space</kbd>","<b>Buka autocomplete</b> di editor SQL.")}
       ${baris("<kbd>↑</kbd> <kbd>↓</kbd> · <kbd>Enter</kbd>/<kbd>Tab</kbd>",
@@ -3098,6 +3123,7 @@ function fokusIsianBiasa(){
     ["","text","password","search","number","email","url","tel"].includes((a.type||"").toLowerCase());
 }
 function shortcutEksporCSV(){
+  if(eksporBerjalan)return toast("Ekspor masih berjalan, tunggu sampai selesai");
   if($("#overlay").style.display==="flex")
     return toast("Tutup jendela ini dulu untuk ekspor CSV");
   if($(".cell-edit"))
@@ -3125,7 +3151,7 @@ function shortcutEksporCSV(){
     if(!hasil.length)
       return toast("Belum ada hasil query sukses untuk diekspor ke CSV");
     const r=hasil[hasil.length-1];
-    return exportData("csv","hasil-query",(r.columns||[]).map(c=>c.name),r.rows||[]);
+    return exportQueryResult(t,r,"csv");
   }
   const nama={erd:"diagram ERD",search:"pencarian data",ddl:"DDL"}[t.type]||"tab ini";
   return toast("Ctrl+E tidak tersedia di "+nama+" — buka data tabel atau tab Query");

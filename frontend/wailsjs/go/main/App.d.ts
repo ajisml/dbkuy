@@ -22,9 +22,11 @@ export function Disconnect(arg1:string):Promise<void>;
 
 export function ExecuteSQL(arg1:main.ExecuteRequest):Promise<main.ExecuteResponse>;
 
-export function ExportData(arg1:main.ExportRequest):Promise<string>;
+export function ExportData(arg1:main.ExportRequest):Promise<main.ExportResult>;
 
-export function ExportTable(arg1:main.ExportTableRequest):Promise<string>;
+export function ExportQuery(arg1:main.ExportQueryRequest):Promise<main.ExportResult>;
+
+export function ExportTable(arg1:main.ExportTableRequest):Promise<main.ExportResult>;
 
 export function ExportText(arg1:main.ExportTextRequest):Promise<string>;
 
