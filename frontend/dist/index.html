@@ -316,6 +316,8 @@ table.grid td.editable{cursor:text}
 select.ctx-sel{padding:4.5px 7px;border:1px solid var(--border);border-radius:6px;
   background:var(--panel);font-size:12.5px;outline:none;max-width:230px}
 select.ctx-sel:focus{border-color:var(--accent)}
+select.ctx-sel.db-pilih-aktif{border-color:var(--accent);
+  box-shadow:0 0 0 3px var(--accent-dim)}
 select.ctx-sel.mono{font-family:var(--mono)}
 .welcome{flex:1;display:flex;align-items:center;justify-content:center;padding:30px;min-height:0;overflow:auto}
 .welcome .card{width:560px;max-width:100%;background:var(--panel);border:1px solid var(--border);
@@ -577,6 +579,7 @@ const state={
   tabs:[],active:null,treeQuery:"",booted:false,bootError:"",
   selectedTable:null,    /* {connId,db,table,kind} — klik sekali di pohon, bukan tab aktif */
   selectedObject:null,
+  pilihDb:null,          /* sesi F4: {tabId,asal,pending,timer} */
   connState:{},          /* id -> {connected,databases,database,serverVersion,open,dbOpen} */
   schemas:{},schemaErrors:{},schemaLoading:{},   /* kunci connId\0database */
   structs:{},structFetching:{},                  /* kunci connId\0database\0tabel */
@@ -1186,7 +1189,8 @@ function renderSql(t){
     <select class="ctx-sel" id="sql-conn" title="Koneksi aktif tab ini">
       ${state.connections.map(x=>`<option value="${esc(x.id)}" ${x.id===t.connId?"selected":""}>${esc(x.name)}${x.production?" · PRODUKSI":""}${x.readOnly?" · read-only":""}${cs(x.id).connected?"":" (terputus)"}</option>`).join("")}
     </select>
-    <select class="ctx-sel mono" id="sql-db" title="Database aktif tab ini">
+    <select class="ctx-sel mono" id="sql-db" aria-label="Database aktif tab Query"
+      title="Database aktif tab ini (F4, lalu ↑↓ + Enter; Esc batal)">
       ${dbs.map(db=>`<option value="${esc(db)}" ${db===t.db?"selected":""}>${esc(db)}</option>`).join("")}
     </select>
     ${c&&c.production?'<span class="badge prod">Produksi</span>':""}
@@ -1232,12 +1236,7 @@ function renderSql(t){
     t.results=null; t.runError="";
     renderAll(); if(t.db)loadSchema(t.connId,t.db);
   };
-  $("#sql-db").onchange=e=>{
-    simpanEditor(); t.db=e.target.value;
-    if(c)cs(c.id).dbOpen[t.db]=true;
-    renderTree(); renderStatus(); loadSchema(t.connId,t.db);
-    const x=$("#sql"); if(x)x.focus();
-  };
+  pasangPilihDatabase(t);
 }
 function syncEditor(){
   const ta=$("#sql");if(!ta)return;
@@ -1893,7 +1892,7 @@ function renderTable(t){
     <div class="sp"></div>
     ${t.view==="data"?`<span class="hint">${c&&c.readOnly?"Koneksi read-only — data tidak bisa diubah"
         :t.kind==="view"?"View hanya bisa dibaca":"Klik dua kali sel untuk mengubah · perubahan ditampung dulu"}</span>
-    <button class="iconbtn" id="tbl-refresh" title="Muat ulang halaman ini">${ic("refresh")}</button>`:""}
+    <button class="iconbtn" id="tbl-refresh" title="Muat ulang data tabel ini (Ctrl+R)">${ic("refresh")}</button>`:""}
   </div>
   <div id="table-zone" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
   <div id="pending"></div>`;
@@ -2966,7 +2965,7 @@ function renderERD(t){
       <button class="iconbtn" id="erd-zoom-in" title="Perbesar">${ic("plus")}</button>
       <button class="btn sm ghost" id="erd-reset">Reset tampilan</button>
       <button class="btn sm" id="erd-export">${ic("download")}Ekspor SVG</button>`:""}
-    <button class="iconbtn" id="erd-refresh" title="Muat ulang ERD">${ic("refresh")}</button>
+    <button class="iconbtn" id="erd-refresh" title="Muat ulang ERD (Ctrl+R)">${ic("refresh")}</button>
   </div>
   <div id="erd-body" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>`;
   $("#erd-refresh").onclick=()=>{t.data=null; t.positions={}; loadERD(t);};
@@ -3103,6 +3102,10 @@ function openShortcuts(){
     <div class="m-body"><div class="shortcut-list">
       ${baris("<kbd>Ctrl</kbd> + <kbd>E</kbd>",
         "<b>Ekspor CSV semua baris.</b> Di data tabel: semua baris yang cocok filter aktif. Di tab Query: semua baris hasil query sukses terakhir (tampilan tetap dibatasi 5.000). Tidak jalan saat jendela dialog, edit sel, atau kotak isian biasa sedang aktif.")}
+      ${baris("<kbd>F4</kbd>",
+        "<b>Pilih database aktif</b> tab Query. Lalu <kbd>↑</kbd><kbd>↓</kbd> untuk memilih, <kbd>Enter</kbd> memakai pilihan itu, <kbd>Esc</kbd> batal dan kembali ke editor. Panah saja belum mengganti database.")}
+      ${baris("<kbd>Ctrl</kbd> + <kbd>R</kbd>",
+        "<b>Muat ulang konteks aktif.</b> Data/struktur tabel, daftar database + skema tab Query (teks editor dan hasil query tetap), ERD, pencarian, atau DDL yang sedang dibuka. Perubahan yang belum disimpan tidak dibuang — reload menunggu sampai disimpan atau dibatalkan.")}
       ${baris("<kbd>Ctrl</kbd> + <kbd>Enter</kbd>","<b>Jalankan query</b> dari editor SQL.")}
       ${baris("<kbd>Ctrl</kbd> + <kbd>Space</kbd>","<b>Buka autocomplete</b> di editor SQL.")}
       ${baris("<kbd>↑</kbd> <kbd>↓</kbd> · <kbd>Enter</kbd>/<kbd>Tab</kbd>",
@@ -3121,6 +3124,188 @@ function fokusIsianBiasa(){
   if(a.isContentEditable||a.tagName==="SELECT"||a.tagName==="TEXTAREA")return true;
   return a.tagName==="INPUT"&&
     ["","text","password","search","number","email","url","tel"].includes((a.type||"").toLowerCase());
+}
+
+/* ---- F4: pilih database aktif tab Query ----
+   Shortcut memfokuskan #sql-db dan mencoba membuka daftar native-nya
+   (showPicker). Selama sesi ini panah hanya memindahkan sorotan:
+   di daftar native sorotan memang belum commit, di mode manual
+   (showPicker gagal) selectedIndex digeser tanpa dispatch change.
+   Enter/Tab/klik = commit lewat jalur yang sama seperti klik mouse,
+   Esc = batal ke database semula. Change dari popup native ditahan
+   sebentar (pending + timer) karena sebagian Chromium meng-commit
+   sorotan saat Esc menutup popup; keyup Esc yang menyusul membatalkan
+   commit tertahan itu, keyup Enter/Tab atau klik mengesahkannya. */
+function akhirPilihDb(sel){
+  if(state.pilihDb&&state.pilihDb.timer)clearTimeout(state.pilihDb.timer);
+  state.pilihDb=null;
+  if(sel)sel.classList.remove("db-pilih-aktif");
+}
+function commitDatabase(t,nilai,opts={}){
+  simpanEditor();
+  const berubah=!!nilai&&nilai!==t.db;
+  if(berubah){
+    t.db=nilai;
+    if(t.connId)cs(t.connId).dbOpen[t.db]=true;
+    renderTree(); renderStatus(); loadSchema(t.connId,t.db);
+  }
+  if(opts.fokusEditor!==false){const x=$("#sql"); if(x)x.focus();}
+  if(berubah&&opts.toast)toast("Database aktif: "+nilai);
+  return berubah;
+}
+function commitPilihDb(sel,t){
+  if(!state.pilihDb||state.pilihDb.tabId!==t.id)return;
+  const nilai=sel.value; akhirPilihDb(sel);
+  commitDatabase(t,nilai,{toast:true});
+}
+function batalPilihDb(sel,t){
+  if(!state.pilihDb||state.pilihDb.tabId!==t.id)return;
+  const asal=state.pilihDb.asal; akhirPilihDb(sel);
+  sel.value=asal;
+  const x=$("#sql"); if(x)x.focus();
+}
+function pasangPilihDatabase(t){
+  const sel=$("#sql-db"); if(!sel)return;
+  akhirPilihDb(null);   /* render ulang: sesi lama tidak berlaku lagi */
+  sel.onchange=()=>{
+    if(state.pilihDb&&state.pilihDb.tabId===t.id){
+      const sesi=state.pilihDb;
+      sesi.pending=sel.value;
+      clearTimeout(sesi.timer);
+      sesi.timer=setTimeout(()=>{if(state.pilihDb===sesi)commitPilihDb(sel,t);},600);
+      return;
+    }
+    commitDatabase(t,sel.value);
+  };
+  sel.addEventListener("keydown",e=>{
+    if(!state.pilihDb||state.pilihDb.tabId!==t.id)return;
+    const n=sel.options.length; if(!n)return;
+    let i=sel.selectedIndex;
+    switch(e.key){
+      case "ArrowDown": i=Math.min(n-1,i+1); break;
+      case "ArrowUp": i=Math.max(0,i-1); break;
+      case "Home": i=0; break;
+      case "End": i=n-1; break;
+      case "PageDown": i=Math.min(n-1,i+10); break;
+      case "PageUp": i=Math.max(0,i-10); break;
+      case "Enter": e.preventDefault(); commitPilihDb(sel,t); return;
+      case "Escape": e.preventDefault(); e.stopPropagation(); batalPilihDb(sel,t); return;
+      case "Tab": e.preventDefault(); commitPilihDb(sel,t); return;
+      default: return;
+    }
+    e.preventDefault(); sel.selectedIndex=i;
+  });
+  sel.addEventListener("click",()=>{
+    if(state.pilihDb&&state.pilihDb.tabId===t.id&&state.pilihDb.pending!==undefined)
+      commitPilihDb(sel,t);
+  });
+  sel.addEventListener("blur",()=>{
+    if(!state.pilihDb||state.pilihDb.tabId!==t.id)return;
+    /* Klik di tempat lain sesudah panah = commit pilihan terakhir,
+       tanpa merebut fokus dari tujuan klik. */
+    const nilai=sel.value, asal=state.pilihDb.asal; akhirPilihDb(sel);
+    if(nilai!==asal)commitDatabase(t,nilai,{fokusEditor:false,toast:true});
+  });
+}
+function shortcutPilihDatabase(){
+  if($("#overlay").style.display==="flex")
+    return toast("Tutup jendela ini dulu untuk memilih database");
+  if($(".cell-edit"))
+    return toast("Selesaikan edit sel dulu untuk memilih database");
+  const t=activeTab();
+  if(!t||t.type!=="sql")
+    return toast("Shortcut database hanya di tab Query — buka tab Query dulu");
+  const c=connById(t.connId);
+  if(!c||!cs(c.id).connected)
+    return toast("Koneksi sedang terputus, database belum bisa dipilih");
+  const sel=$("#sql-db");
+  if(!sel||!sel.options.length)
+    return toast("Belum ada daftar database untuk dipilih");
+  tutupMenuTab(); tutupMenuKonteks(); hideAC();
+  if(!state.pilihDb||state.pilihDb.tabId!==t.id){
+    state.pilihDb={tabId:t.id,asal:t.db||sel.value,pending:undefined,timer:null};
+    if(t.db)sel.value=t.db;
+  }
+  sel.classList.add("db-pilih-aktif");
+  sel.focus();
+  try{ if(typeof sel.showPicker==="function")sel.showPicker(); }
+  catch(e){ /* daftar native tidak bisa dibuka: fokus + panah manual */ }
+}
+
+/* ---- Ctrl+R: muat ulang konteks aktif (bukan reload jendela) ---- */
+async function shortcutReload(){
+  if($("#overlay").style.display==="flex")
+    return toast("Tutup jendela ini dulu untuk memuat ulang");
+  if($(".cell-edit"))
+    return toast("Selesaikan edit sel dulu untuk memuat ulang");
+  const t=activeTab();
+  if(!t)return toast("Belum ada tab untuk dimuat ulang");
+  const c=connById(t.connId);
+  if(!c||!cs(c.id).connected)
+    return toast("Koneksi sedang terputus, belum bisa dimuat ulang");
+  if(state.reloadAktif)return toast("Muat ulang masih berjalan, tunggu sebentar");
+  tutupMenuTab(); tutupMenuKonteks(); hideAC();
+  if(state.pilihDb)batalPilihDb($("#sql-db"),t);
+  state.reloadAktif=true;
+  try{
+    if(t.type==="table"){
+      if(!bolehPindah(t))return;
+      if(t.view==="struktur"){
+        delete state.structs[tkey(t.connId,t.db,t.table)];
+        await Promise.all([loadStructure(t),refreshSchema(t.connId,t.db)]);
+        if(t.structError)return toast("Struktur gagal dimuat ulang: "+t.structError);
+        return toast("Struktur "+t.table+" dimuat ulang");
+      }
+      await loadTableData(t);
+      if(t.error)return toast("Data gagal dimuat ulang: "+t.error);
+      return toast("Data "+t.table+" dimuat ulang");
+    }
+    if(t.type==="sql"){
+      simpanEditor();
+      const ta=$("#sql");
+      const kursor=ta?[ta.selectionStart,ta.selectionEnd,ta.scrollTop]:null;
+      let dbs;
+      try{dbs=await appCall("ListDatabases",t.connId);}
+      catch(e){return toast("Daftar database gagal dimuat ulang: "+errMsg(e));}
+      if(Array.isArray(dbs)&&dbs.length)cs(t.connId).databases=dbs;
+      const ada=!t.db||cs(t.connId).databases.includes(t.db);
+      if(ada&&t.db)await refreshSchema(t.connId,t.db);
+      if(activeTab()===t){
+        renderContent(); renderTree(); renderStatus();
+        const x=$("#sql");
+        if(x){x.focus();
+          if(kursor){x.setSelectionRange(kursor[0],kursor[1]);x.scrollTop=kursor[2];syncScroll();}}
+      }
+      if(!ada)return toast("Daftar database dimuat ulang, tapi "+t.db+" tidak ada lagi di server");
+      const galat=t.db&&state.schemaErrors[skey(t.connId,t.db)];
+      if(galat)return toast("Skema "+t.db+" gagal dimuat ulang: "+galat);
+      return toast("Daftar database + skema "+(t.db||"")+" dimuat ulang");
+    }
+    if(t.type==="erd"){
+      await Promise.all([loadERD(t),refreshSchema(t.connId,t.db)]);
+      if(t.error)return toast("ERD gagal dimuat ulang: "+t.error);
+      return toast("Diagram ERD "+t.db+" dimuat ulang");
+    }
+    if(t.type==="search"){
+      await refreshSchema(t.connId,t.db);
+      if(t.keyword&&t.keyword.trim())await jalankanSearch(t);
+      else if(activeTab()===t)renderContent();
+      const i=$("#search-keyword"); if(i)i.focus();
+      if(t.error)return toast("Pencarian gagal dimuat ulang: "+t.error);
+      return toast("Skema "+t.db+" dimuat ulang"+(t.keyword&&t.keyword.trim()?", pencarian dijalankan lagi":""));
+    }
+    if(t.type==="ddl"){
+      t.loading=true; t.error="";
+      if(activeTab()===t)renderContent();
+      try{t.ddl=await appCall("GetObjectDDL",t.connId,t.db,t.objKind,t.objName)||"";}
+      catch(e){t.error=errMsg(e);}
+      t.loading=false;
+      if(activeTab()===t)renderContent();
+      if(t.error)return toast("DDL gagal dimuat ulang: "+t.error);
+      return toast("DDL "+t.objName+" dimuat ulang");
+    }
+    return toast("Ctrl+R tidak tersedia di tab ini");
+  }finally{state.reloadAktif=false;}
 }
 function shortcutEksporCSV(){
   if(eksporBerjalan)return toast("Ekspor masih berjalan, tunggu sampai selesai");
@@ -3186,6 +3371,11 @@ $("#refresh-btn").onclick=async ()=>{
 };
 $("#tree-search").addEventListener("input",e=>{state.treeQuery=e.target.value;renderTree();});
 document.addEventListener("keydown",e=>{
+  const f4=e.key==="F4"&&!e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey;
+  const ctrlR=e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&
+    (e.code==="KeyR"||(e.key||"").toLowerCase()==="r");
+  if(f4){e.preventDefault(); shortcutPilihDatabase(); return;}
+  if(ctrlR){e.preventDefault(); shortcutReload(); return;}
   if(e.ctrlKey&&!e.altKey&&!e.metaKey&&!e.shiftKey&&e.code==="KeyE"){
     e.preventDefault(); shortcutEksporCSV(); return;
   }
@@ -3195,6 +3385,16 @@ document.addEventListener("keydown",e=>{
   if($("#tab-menu").style.display==="block"){tutupMenuTab();return;}
   /* Esc di modal = Tidak/Batal, tidak pernah menjalankan apa pun */
   if($("#overlay").style.display==="flex")closeModal();
+});
+document.addEventListener("keyup",e=>{
+  /* Popup native menelan keydown Esc/Enter; keyup-nya yang sampai ke
+     sini menentukan commit tertahan di pasangPilihDatabase. */
+  if(!state.pilihDb)return;
+  const t=activeTab(), sel=$("#sql-db");
+  if(!t||!sel||state.pilihDb.tabId!==t.id)return;
+  if(e.key==="Escape")batalPilihDb(sel,t);
+  else if((e.key==="Enter"||e.key==="Tab")&&state.pilihDb.pending!==undefined)
+    commitPilihDb(sel,t);
 });
 document.addEventListener("mousedown",e=>{
   if(!e.target.closest("#tab-menu"))tutupMenuTab();

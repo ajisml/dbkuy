@@ -1,7 +1,7 @@
 Unicode true
 
 ####
-## Installer DBKuy 0.2.3 — per-user, tanpa admin.
+## Installer DBKuy 0.2.4 — per-user, tanpa admin.
 ##
 ## Lokasi dan pola proses mengikuti installer POS Kaskuy
 ## (perbaikan 13 Des 2026), dengan penyesuaian DBKuy:
@@ -38,7 +38,7 @@ Unicode true
 !define INFO_PROJECTNAME    "DBKuy"
 !define INFO_COMPANYNAME    "Ajis Maulana"
 !define INFO_PRODUCTNAME    "DBKuy"
-!define INFO_PRODUCTVERSION "0.2.3"
+!define INFO_PRODUCTVERSION "0.2.4"
 !define INFO_COPYRIGHT      "Ajis Maulana"
 !define PRODUCT_EXECUTABLE  "dbkuy.exe"
 !define UNINST_KEY_NAME     "DBKuy"

@@ -6,12 +6,12 @@ SQLite**, dibuat dengan **Go + Wails** dan antarmuka berbahasa Indonesia.
 Fokusnya sederhana: alat harian untuk melihat skema, mengolah data, dan
 menjalankan SQL tanpa membawa runtime Java atau browser sendiri. Di Windows,
 DBKuy memakai Microsoft Edge WebView2 yang umumnya sudah tersedia. Release
-Windows v0.2.3 menyediakan installer sebesar **7.673.299 byte** dan
-`dbkuy.exe` portable sebesar **13.925.888 byte**.
+Windows v0.2.4 menyediakan installer sebesar **7.676.005 byte** dan
+`dbkuy.exe` portable sebesar **13.935.104 byte**.
 
 ## Unduh untuk Windows
 
-**[Unduh installer DBKuy v0.2.3](https://github.com/ajisml/dbkuy/releases/latest/download/DBKuy-0.2.3-amd64-installer.exe)**
+**[Unduh installer DBKuy v0.2.4](https://github.com/ajisml/dbkuy/releases/latest/download/DBKuy-0.2.4-amd64-installer.exe)**
 — Windows 64-bit, dipasang per pengguna tanpa hak admin. Installer membuat
 shortcut Desktop dan Start Menu, mendaftarkan uninstaller, serta memeriksa
 Microsoft Edge WebView2 Runtime dan memasangnya bila belum tersedia. Bila
@@ -24,10 +24,13 @@ lalu klik dua kali untuk menjalankan tanpa proses instalasi. Versi portable
 membutuhkan WebView2 yang sudah terpasang, yang umumnya tersedia di Windows
 10 dan 11.
 
-v0.2.3 membuat ekspor menarik **semua baris** secara streaming: hasil query
-ke CSV/JSON dan data tabel terfilter ke CSV/JSON/SQL tidak lagi berhenti di
-batas tampilan. Tampilan hasil query tetap dibatasi 5.000 baris pertama supaya
-ringan, dan shortcut **Ctrl+E** mengekspor CSV konteks aktif. Jalur startup
+v0.2.4 menambah shortcut keyboard: **F4** membuka daftar database aktif tab
+Query (lalu **↑↓** memilih, **Enter** memakai, **Esc** batal) dan **Ctrl+R**
+memuat ulang data/struktur/skema konteks aktif. Ekspor tetap menarik **semua
+baris** secara streaming: hasil query ke CSV/JSON dan data tabel terfilter ke
+CSV/JSON/SQL tidak berhenti di batas tampilan. Tampilan hasil query tetap
+dibatasi 5.000 baris pertama supaya ringan, dan shortcut **Ctrl+E**
+mengekspor CSV konteks aktif. Jalur startup
 Windows memakai folder data WebView2 khusus, log
 startup bertahap, dan pesan error yang terlihat bila aplikasi gagal dimulai.
 Bila DBKuy tetap gagal dibuka, periksa `%AppData%\DBKuy\dbkuy.log`.
@@ -59,7 +62,7 @@ SHA-256 tersedia di halaman release untuk memeriksa file yang diunduh.
 - **Autocomplete dari skema asli** — tabel, kolom, alias, tipe data, dan
   saran relasi foreign key dibaca dari database yang sedang terhubung.
 
-## Fitur v0.2.3
+## Fitur v0.2.4
 
 ### Koneksi dan penjelajahan skema
 
@@ -97,11 +100,20 @@ SHA-256 tersedia di halaman release untuk memeriksa file yang diunduh.
   terakhir. Bila belum ada yang bisa diekspor, DBKuy menampilkan
   pemberitahuan. Menu **Shortcut** di bagian atas aplikasi mendaftar shortcut
   yang tersedia.
+- **Ctrl+R** memuat ulang konteks aktif: data tabel (filter/sort/halaman
+  dipertahankan), struktur tabel, daftar database + skema tab Query, ERD,
+  pencarian, atau DDL yang sedang dibuka. Perubahan yang belum disimpan
+  tidak dibuang; reload menunggu sampai disimpan atau dibatalkan.
 
 ### SQL editor
 
 - Highlight sintaks MySQL/SQLite, banyak tab, banyak statement, hasil per
   statement, dan `Ctrl+Enter` untuk menjalankan.
+- **F4** membuka daftar database aktif tab Query, termasuk dari dalam editor
+  SQL: `↑`/`↓` memindahkan sorotan tanpa langsung mengganti database,
+  `Enter` memakai pilihan itu dan fokus kembali ke editor, `Esc` batal.
+  **Ctrl+R** memuat ulang daftar database dan skema database aktif untuk
+  autocomplete, tanpa menghapus teks editor atau hasil query.
 - Autocomplete sadar konteks `FROM`/`JOIN`, kolom setelah `tabel.` atau
   `alias.`, kata kunci dan fungsi dialek, saran `ON` dari foreign key, serta
   `Ctrl+Space`.
@@ -155,7 +167,7 @@ script tersimpan—berada di `%AppData%\DBKuy\`.
 
 ## Build dari source
 
-Versi yang dipakai untuk v0.2.3:
+Versi yang dipakai untuk v0.2.4:
 
 - Go **1.22.12** (`go.mod` menyatakan Go 1.22.0 dan toolchain 1.22.12).
 - Wails **v2.10.2**.
@@ -187,7 +199,7 @@ unduh Evergreen Bootstrapper resmi dari
 ./build/windows/installer/build-installer.sh
 ```
 
-Skrip memeriksa hash bootstrapper yang dipakai release v0.2.3. Bila memakai
+Skrip memeriksa hash bootstrapper yang dipakai release v0.2.4. Bila memakai
 bootstrapper yang lebih baru, verifikasi penerbitnya lalu perbarui hash di
 skrip secara sadar. Hasil build berada di `build/bin/`. Untuk Linux dengan WebKitGTK 4.1, build
 yang diuji memakai:
@@ -215,10 +227,10 @@ server produksi atau server bersama.
 
 DBKuy masih tahap awal dan belum teruji luas.
 
-- Windows adalah target utama, tetapi v0.2.3 **belum teruji luas di
-  Windows/WebView2 asli**, dan jalur ekspor streaming semua baris belum
-  teruji terhadap MySQL asli (teruji terhadap SQLite dengan 12.345 baris
-  hasil query dan 60.001 baris tabel). Laporan awal menunjukkan v0.2.0 dapat tertutup
+- Windows adalah target utama, tetapi v0.2.4 **belum teruji luas di
+  Windows/WebView2 asli** — termasuk popup daftar database F4 dan jalur
+  ekspor streaming semua baris terhadap MySQL asli (ekspor teruji terhadap
+  SQLite dengan 12.345 baris hasil query dan 60.001 baris tabel). Laporan awal menunjukkan v0.2.0 dapat tertutup
   tanpa pesan saat startup; sejak v0.2.1 DBKuy memakai folder data WebView2 khusus,
   mencatat startup bertahap ke `%AppData%\DBKuy\dbkuy.log`, dan menampilkan
   error fatal, tetapi validasi installer, Credential Manager, dan dialog
@@ -245,7 +257,7 @@ DBKuy masih tahap awal dan belum teruji luas.
 
 ## Roadmap
 
-- Validasi v0.2.3 di Windows/WebView2 asli, termasuk installer, Credential
+- Validasi v0.2.4 di Windows/WebView2 asli, termasuk installer, Credential
   Manager, dan dialog file.
 - SSH tunnel untuk server MySQL yang tidak dibuka langsung ke internet.
 - PostgreSQL sebagai adapter database berikutnya.
